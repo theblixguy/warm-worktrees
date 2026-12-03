@@ -1,11 +1,11 @@
 [package]
 name = "warm-worktrees"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.100.1"
 license = "MIT"
 categories = ["command-line-utilities", "development-tools::build-utils"]
-keywords = ["git", "worktree", "build", "cache", "macos"]
+keywords = ["git-worktree", "build-cache", "incremental-builds", "apfs", "reflinks"]
 repository = "https://github.com/theblixguy/warm-worktrees"
 include = [
     "/src/",
