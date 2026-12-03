@@ -30,13 +30,19 @@ You'll need Git and your project's usual build tools. Warm clones files when you
 
 ## Installation
 
-On macOS or Linux with glibc, you can install a prebuilt binary with [Cargo Binstall](https://github.com/cargo-bins/cargo-binstall).
+On macOS or Linux with glibc, you can install a prebuilt binary with Homebrew.
+
+```sh
+brew install theblixguy/tap/warm
+```
+
+You can also install the binary with [Cargo Binstall](https://github.com/cargo-bins/cargo-binstall).
 
 ```sh
 cargo binstall warm-worktrees
 ```
 
-If you prefer to build from source, use Cargo with Rust 1.100.1 or later.
+To build from source, install the crate from [crates.io](https://crates.io/crates/warm-worktrees) with Rust 1.100.1 or later.
 
 ```sh
 cargo install --locked warm-worktrees
