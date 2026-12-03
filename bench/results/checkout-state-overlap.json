@@ -1,0 +1,101 @@
+{
+  "measuredOn": "2026-12-02",
+  "timeUnit": "milliseconds",
+  "runsPerScenario": 3,
+  "binaries": {
+    "baseline": "8d0fe67984c063d6e624d2a4f3a8ee22bbe3ece3f3a1e562da086ef8067fe3dc",
+    "candidate": "dbaac6863db06eb21d2e669f4812fef076795d60116866225196cb95c939afad"
+  },
+  "revisions": [
+    {
+      "project": "SwiftSyntax",
+      "revision": "4799286537280063c85a32f09884cfbca301b1a1"
+    },
+    {
+      "project": "VS Code",
+      "revision": "f37e18ef4e3ac13a1500ee8c7ef7c580aa032496"
+    }
+  ],
+  "summaries": [
+    {
+      "project": "SwiftSyntax",
+      "stage": "unchanged",
+      "version": "baseline",
+      "meanWallMs": 164.995875,
+      "meanCheckoutStateMs": 15.728,
+      "meanSyncMs": 66.43611066666666,
+      "meanCopied": 0,
+      "meanUnchanged": 844
+    },
+    {
+      "project": "SwiftSyntax",
+      "stage": "unchanged",
+      "version": "candidate",
+      "meanWallMs": 235.758375,
+      "meanCheckoutStateMs": 15.094666666666667,
+      "meanSyncMs": 64.89280566666666,
+      "meanCopied": 0,
+      "meanUnchanged": 844
+    },
+    {
+      "project": "SwiftSyntax",
+      "stage": "one edit",
+      "version": "baseline",
+      "meanWallMs": 178.26201366666666,
+      "meanCheckoutStateMs": 15.381666666666666,
+      "meanSyncMs": 73.39830566666667,
+      "meanCopied": 1,
+      "meanUnchanged": 843
+    },
+    {
+      "project": "SwiftSyntax",
+      "stage": "one edit",
+      "version": "candidate",
+      "meanWallMs": 174.57101400000002,
+      "meanCheckoutStateMs": 13.818,
+      "meanSyncMs": 66.90707,
+      "meanCopied": 1,
+      "meanUnchanged": 843
+    },
+    {
+      "project": "VS Code",
+      "stage": "unchanged",
+      "version": "baseline",
+      "meanWallMs": 969.436097,
+      "meanCheckoutStateMs": 34.42466666666667,
+      "meanSyncMs": 858.1936523333334,
+      "meanCopied": 0,
+      "meanUnchanged": 21926
+    },
+    {
+      "project": "VS Code",
+      "stage": "unchanged",
+      "version": "candidate",
+      "meanWallMs": 902.088903,
+      "meanCheckoutStateMs": 18.683666666666667,
+      "meanSyncMs": 795.211903,
+      "meanCopied": 0,
+      "meanUnchanged": 21926
+    },
+    {
+      "project": "VS Code",
+      "stage": "one edit",
+      "version": "baseline",
+      "meanWallMs": 941.6037913333333,
+      "meanCheckoutStateMs": 33.775666666666666,
+      "meanSyncMs": 834.7888056666667,
+      "meanCopied": 1,
+      "meanUnchanged": 21925
+    },
+    {
+      "project": "VS Code",
+      "stage": "one edit",
+      "version": "candidate",
+      "meanWallMs": 936.6733613333333,
+      "meanCheckoutStateMs": 18.866,
+      "meanSyncMs": 826.2349166666667,
+      "meanCopied": 1,
+      "meanUnchanged": 21925
+    }
+  ]
+}

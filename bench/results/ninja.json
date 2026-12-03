@@ -1,0 +1,150 @@
+{
+  "revision": "ce83d4689ff020bcaddd989c6da95f5e78a04473",
+  "command": [
+    "ninja",
+    "-j4",
+    "check"
+  ],
+  "edit": {
+    "file": "main.c",
+    "find": "NinjaInitial",
+    "replace": "MARKER"
+  },
+  "warmConfig": {
+    "profiles": [
+      {
+        "executable": "ninja",
+        "caches": [
+          {
+            "directory": ".objects",
+            "copyToNewCheckouts": true
+          }
+        ]
+      }
+    ]
+  },
+  "verification": "Ran the linked program and checked its output.",
+  "compilerCaches": "Each arm starts with fresh build directories and its own compiler module cache. OS file caches are not flushed.",
+  "buildDirectory": ".objects (including Ninja’s build log)",
+  "warmBinary": {
+    "date": "2026-12-01",
+    "baseCommit": "c96f1e1429b6673d7bb721f1c018bb6fa75a1432",
+    "sha256": "0ccadb8aad8d3ddcdd6876de89765b6802fe8cbdaa1ffeef391154c187b87f26",
+    "profile": "release",
+    "optLevel": 3,
+    "rustc": "1.100.1",
+    "debugAssertions": false,
+    "rustSourceSha256": "41253127ef8b8bd6c7c9495d5617972e002f2c3c0f3b0fdb519966e4df3aa2be"
+  },
+  "toolchain": {
+    "macOS": "27.2.1",
+    "hardware": "Apple M3 Max",
+    "xcode": "27.2 (27B52)",
+    "node": "26.13.1",
+    "ninja": "1.13.2"
+  },
+  "disk": "Change in free space on the dedicated APFS container after setup. We read APFSContainerFree from diskutil until three samples taken at 500 ms intervals agreed.",
+  "parallel": "First build in one worktree, then three different edits concurrently in three worktrees; repeat with another edit in each. Time covers the slowest build in each batch.",
+  "sequential": {
+    "roundsPerMethod": 2,
+    "statistic": "median",
+    "steps": {
+      "first": {
+        "direct": {
+          "elapsedMs": 995.7842915000012,
+          "cumulativeBytes": 192512.0
+        },
+        "warm": {
+          "elapsedMs": 983.4010415000002,
+          "cumulativeBytes": 294912.0
+        }
+      },
+      "unchanged": {
+        "direct": {
+          "elapsedMs": 40.56539550000207,
+          "cumulativeBytes": 192512.0
+        },
+        "warm": {
+          "elapsedMs": 235.9307504999997,
+          "cumulativeBytes": 262144.0
+        }
+      },
+      "edited": {
+        "direct": {
+          "elapsedMs": 373.2004164999985,
+          "cumulativeBytes": 192512.0
+        },
+        "warm": {
+          "elapsedMs": 375.16579199999796,
+          "cumulativeBytes": 307200.0
+        }
+      },
+      "switch": {
+        "direct": {
+          "elapsedMs": 902.9236874999997,
+          "cumulativeBytes": 356352.0
+        },
+        "warm": {
+          "elapsedMs": 398.42741699999897,
+          "cumulativeBytes": 323584.0
+        }
+      },
+      "fresh": {
+        "direct": {
+          "elapsedMs": 859.4392915000008,
+          "cumulativeBytes": 563200.0
+        },
+        "warm": {
+          "elapsedMs": 984.2626459999992,
+          "cumulativeBytes": 636928.0
+        }
+      },
+      "total": {
+        "direct": {
+          "elapsedMs": 3171.913082500002,
+          "cumulativeBytes": 563200.0
+        },
+        "warm": {
+          "elapsedMs": 2977.187646999996,
+          "cumulativeBytes": 636928.0
+        }
+      }
+    }
+  },
+  "concurrent": {
+    "roundsPerMethod": 6,
+    "statistic": "median",
+    "steps": {
+      "first": {
+        "direct": {
+          "elapsedMs": 738.2881254999957,
+          "cumulativeBytes": 192512.0
+        },
+        "warm": {
+          "elapsedMs": 975.8501875000056,
+          "cumulativeBytes": 299008.0
+        }
+      },
+      "parallel": {
+        "direct": {
+          "elapsedMs": 1650.3551455000004,
+          "cumulativeBytes": 577536.0
+        },
+        "warm": {
+          "elapsedMs": 1548.4964375000009,
+          "cumulativeBytes": 909312.0
+        }
+      },
+      "populated": {
+        "direct": {
+          "elapsedMs": 217.0032089999986,
+          "cumulativeBytes": 577536.0
+        },
+        "warm": {
+          "elapsedMs": 391.56100000000515,
+          "cumulativeBytes": 970752.0
+        }
+      }
+    }
+  }
+}

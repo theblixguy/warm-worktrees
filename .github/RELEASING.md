@@ -1,0 +1,19 @@
+# Releasing Warm
+
+1. Set the release version in `Cargo.toml` and update `Cargo.lock` if the version changed. Make sure those changes are on `main`, then check out the commit you want to release. Run `git log -1 --oneline` to confirm which commit you have checked out.
+
+2. Create a local Git tag for that commit. A tag gives the commit a name. Warm uses the version from `Cargo.toml` with a lowercase `v` at the start. For version `0.1.0`, use this command.
+
+   ```sh
+   git tag v0.1.0
+   ```
+
+   For a prerelease such as `0.2.0-rc.1`, use `v0.2.0-rc.1` as the tag name in both commands.
+
+3. When you're ready to publish, push the tag to GitHub. This starts the release workflow.
+
+   ```sh
+   git push origin v0.1.0
+   ```
+
+4. Check the [release run in GitHub Actions](https://github.com/theblixguy/warm-worktrees/actions/workflows/release.yml). It tests Warm on macOS and Linux, uploads the binary archives and SHA-256 checksums to GitHub Releases, then publishes the crate to crates.io. For the latest stable release, it also updates the Homebrew formula. If that update fails, fix the error and rerun the failed job.

@@ -1,0 +1,85 @@
+{
+  "project": "AEPServices",
+  "upstream": "https://github.com/adobe/aepsdk-core-ios",
+  "revision": "66f2ca1c4fab38669e3909d0b8983acb42bb22a1",
+  "command": [
+    "xcodebuild",
+    "-derivedDataPath",
+    "DerivedData",
+    "-project",
+    "AEPCore.xcodeproj",
+    "-scheme",
+    "AEPServices",
+    "-configuration",
+    "Debug",
+    "-destination",
+    "generic/platform=iOS Simulator",
+    "IPHONEOS_DEPLOYMENT_TARGET=15.0",
+    "ARCHS=arm64",
+    "CODE_SIGNING_ALLOWED=NO",
+    "COMPILER_INDEX_STORE_ENABLE=NO",
+    "CLANG_MODULE_CACHE_PATH=$(BUILD_DIR)/../../ModuleCache.noindex",
+    "COMPILATION_CACHE_CAS_PATH=$(BUILD_DIR)/../../CompilationCache.noindex",
+    "build"
+  ],
+  "sourceEdit": {
+    "file": "AEPServices/Sources/network/NetworkRequest.swift",
+    "find": "User-Agent",
+    "replace": "User-Agent-MARKER"
+  },
+  "toolchain": {
+    "macOS": "27.2.1",
+    "hardware": "Apple M3 Max",
+    "xcode": "27.2 (27B52)",
+    "swift": "6.4.2",
+    "node": "26.13.1"
+  },
+  "maxConcurrent": 4,
+  "method": "Each round starts four clean checkouts at the same revision and primes them concurrently. Each timed batch changes the same line in each worktree to a distinct value. The second round reverses method and schedule order. Times span the first launch to the last exit; disk is cumulative since before priming, measured on an isolated APFS volume. Each framework binary was checked for its worktree-specific marker.",
+  "warmBinary": {
+    "date": "2026-12-01",
+    "baseCommit": "c96f1e1429b6673d7bb721f1c018bb6fa75a1432",
+    "sha256": "0ccadb8aad8d3ddcdd6876de89765b6802fe8cbdaa1ffeef391154c187b87f26",
+    "profile": "release",
+    "optLevel": 3,
+    "rustc": "1.100.1",
+    "debugAssertions": false,
+    "rustSourceSha256": "41253127ef8b8bd6c7c9495d5617972e002f2c3c0f3b0fdb519966e4df3aa2be"
+  },
+  "schedules": {
+    "roundsPerMethod": 2,
+    "statistic": "median",
+    "steps": {
+      "prime": {
+        "direct": {
+          "elapsedMs": 10030.546125000004,
+          "cumulativeBytes": 314738688.0
+        },
+        "warm": {
+          "elapsedMs": 10998.168999500002,
+          "cumulativeBytes": 318406656.0
+        }
+      },
+      "serial": {
+        "direct": {
+          "elapsedMs": 9004.295958500003,
+          "cumulativeBytes": 315371520.0
+        },
+        "warm": {
+          "elapsedMs": 10184.6505205,
+          "cumulativeBytes": 319365120.0
+        }
+      },
+      "parallel": {
+        "direct": {
+          "elapsedMs": 2870.181207999998,
+          "cumulativeBytes": 315238400.0
+        },
+        "warm": {
+          "elapsedMs": 3026.785312,
+          "cumulativeBytes": 319287296.0
+        }
+      }
+    }
+  }
+}

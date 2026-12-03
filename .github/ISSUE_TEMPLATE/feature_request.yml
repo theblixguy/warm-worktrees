@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest a feature or improvement.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe what gets in the way of your current workflow.
+    validations:
+      required: true
+  - type: textarea
+    id: proposed-change
+    attributes:
+      label: What would you like Warm to do?
+      description: A sample command or the output you would like to see can help.
+    validations:
+      required: true

@@ -1,0 +1,112 @@
+[package]
+name = "warm-worktrees"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+license = "MIT"
+categories = ["command-line-utilities", "development-tools::build-utils"]
+keywords = ["git", "worktree", "build", "cache", "macos"]
+repository = "https://github.com/theblixguy/warm-worktrees"
+include = [
+    "/src/",
+    "/tests/",
+    "/examples/",
+    "/profiles.json5",
+    "/LICENSE.md",
+    "/README.md",
+    "/GUIDE.md",
+    "/BENCHMARKS.md",
+    "/bench/results/",
+    "/docs/assets/worktree-switch-benchmarks.png",
+    "/docs/assets/worktrees-cargo.png",
+    "/clippy.toml",
+    "/.rustfmt.toml",
+]
+description = "Reuse build checkouts across Git worktrees."
+
+[package.metadata.binstall]
+pkg-fmt = "tgz"
+bin-dir = "{ bin }"
+
+[package.metadata.binstall.overrides.'cfg(any(target_os = "macos", all(target_os = "linux", target_env = "gnu")))']
+pkg-url = "{ repo }/releases/download/v{ version }/warm-v{ version }-{ os-name }-{ target-arch }.tar.gz"
+
+[[bin]]
+name = "warm"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+brace-expansion = "0.1"
+clap = { version = "4", features = ["derive"] }
+digest-io = "0.1"
+ferralk-glob = "1.3"
+hex = "0.4"
+json5 = "1"
+libc = "0.2"
+rayon = "1"
+regex = "1"
+rustix = { version = "1", features = ["event", "fs", "process"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = { version = "0.11.3", default-features = false }
+signal-hook = "0.4"
+tempfile = "3"
+time = { version = "0.3", features = ["formatting", "macros"] }
+unicode-normalization = "0.1"
+uuid = { version = "1", features = ["v4"] }
+xattr = { version = "1.7", default-features = false }
+zstd = { version = "0.14", default-features = false }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[lints.rust]
+dead_code_pub_in_binary = "warn"
+raw_borrows_via_references = "warn"
+unsafe_op_in_unsafe_fn = "warn"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+arbitrary_source_item_ordering = "warn"
+
+unwrap_used = "warn"
+expect_used = "allow"
+panic_in_result_fn = "warn"
+missing_panics_doc = "warn"
+missing_errors_doc = "warn"
+missing_assert_message = "warn"
+
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+
+undocumented_unsafe_blocks = "warn"
+multiple_unsafe_ops_per_block = "warn"
+
+fn_params_excessive_bools = "warn"
+struct_excessive_bools = "warn"
+clone_on_ref_ptr = "warn"
+redundant_clone = "warn"
+rc_buffer = "warn"
+
+exhaustive_enums = "warn"
+
+string_add = "warn"
+wildcard_imports = "warn"
+
+dbg_macro = "warn"
+todo = "warn"
+
+as_conversions = "warn"
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+module_inception = "allow"
+enum_glob_use = "allow"

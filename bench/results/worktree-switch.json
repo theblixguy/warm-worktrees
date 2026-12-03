@@ -1,0 +1,486 @@
+{
+  "measuredOn": "2026-12-02",
+  "warmBinary": {
+    "commit": "854f93bbcda689e37e8264af53728f5aa9e9470f",
+    "sha256": "f205d5acfefa4189270842cf11c4ab84da94f3f31422babb51aa888c59efffb9",
+    "profile": "release",
+    "rustc": "1.100.1"
+  },
+  "environment": {
+    "hardware": "Apple M3 Max",
+    "macOS": "27.2.1 (26B131)",
+    "xcode": "27.2 (27B52)",
+    "swift": "6.4.2",
+    "cargoForRipgrep": "1.100.0",
+    "git": "2.56.1",
+    "nodeForVSCode": "24.22.3",
+    "pnpmForVSCode": "12.16.0"
+  },
+  "method": {
+    "roundsPerMethod": 2,
+    "order": [
+      [
+        "direct",
+        "warm"
+      ],
+      [
+        "warm",
+        "direct"
+      ]
+    ],
+    "sequence": "Build in A, rebuild A without edits, edit and rebuild A, then build a different edit in B. Each method starts each round with clean worktrees and build directories. Warm reuses its first build checkout through the switch.",
+    "elapsedMs": "Wall time from starting the build to process exit. Includes dependency preparation during the VS Code build. Output verification is outside the timed interval.",
+    "cumulativeBytes": "Reduction in APFS container free space since worktree setup on an isolated disk image, including build products from preceding steps. Recorded after three identical free-space readings 500 ms apart.",
+    "summary": "README figures are arithmetic means for the switch. Savings are calculated from the unrounded means."
+  },
+  "projects": [
+    {
+      "project": "Firefox for iOS",
+      "revision": "4781eee5986ead9432544b8e0e6a6a73d943feac",
+      "configuration": "upstream/firefox-ios.json",
+      "verification": "Checked the simulator app architecture and the expected launch message for each edit.",
+      "runs": [
+        {
+          "round": 1,
+          "method": "direct",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 184058.868458,
+              "cumulativeBytes": 3667947520
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 24746.433749999997,
+              "cumulativeBytes": 3749040128
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 36910.32737499999,
+              "cumulativeBytes": 3828211712
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 173220.32745799999,
+              "cumulativeBytes": 7400878080
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "method": "warm",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 192455.032083,
+              "cumulativeBytes": 3743465472
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 26070.097917000065,
+              "cumulativeBytes": 3835617280
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 37419.26391700003,
+              "cumulativeBytes": 3923759104
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 39690.31808400003,
+              "cumulativeBytes": 4012593152
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "method": "warm",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 187324.44666600006,
+              "cumulativeBytes": 3746480128
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 27638.826125000138,
+              "cumulativeBytes": 3837923328
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 39208.577833000105,
+              "cumulativeBytes": 3925958656
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 36889.145708000055,
+              "cumulativeBytes": 4015144960
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "method": "direct",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 191436.1286249999,
+              "cumulativeBytes": 3663314944
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 26407.411083000014,
+              "cumulativeBytes": 3743756288
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 43693.421667000046,
+              "cumulativeBytes": 3825004544
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 173289.74566699984,
+              "cumulativeBytes": 7398469632
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "project": "SwiftSyntax",
+      "revision": "4799286537280063c85a32f09884cfbca301b1a1",
+      "configuration": "upstream/swift-syntax.json",
+      "verification": "Linked and ran a client against the compiled parser, checked its output and called the API added by each edit.",
+      "runs": [
+        {
+          "round": 1,
+          "method": "direct",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 16226.056125000001,
+              "cumulativeBytes": 218050560
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 1831.6595420000012,
+              "cumulativeBytes": 217694208
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 2978.717417,
+              "cumulativeBytes": 219049984
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 13218.161250000005,
+              "cumulativeBytes": 405594112
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "method": "warm",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 15106.702500000007,
+              "cumulativeBytes": 220430336
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 2284.153582999992,
+              "cumulativeBytes": 220811264
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 3420.889041000002,
+              "cumulativeBytes": 221339648
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 3103.894790999999,
+              "cumulativeBytes": 221708288
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "method": "warm",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 15148.699709000008,
+              "cumulativeBytes": 220205056
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 2261.8848330000037,
+              "cumulativeBytes": 221351936
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 3426.9737910000113,
+              "cumulativeBytes": 221876224
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 2852.441334000003,
+              "cumulativeBytes": 221224960
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "method": "direct",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 14098.459290999977,
+              "cumulativeBytes": 217726976
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 1742.4582919999957,
+              "cumulativeBytes": 218083328
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 2953.920125000004,
+              "cumulativeBytes": 218841088
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 12519.492708000005,
+              "cumulativeBytes": 405561344
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "project": "ripgrep",
+      "revision": "af60c2de9d85e7f3d81c78601669468cf02dabab",
+      "configuration": "upstream/ripgrep.json",
+      "verification": "Checked the version and edit marker printed by the compiled binary and ran a literal search on stdin.",
+      "runs": [
+        {
+          "round": 1,
+          "method": "direct",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 4430.685583,
+              "cumulativeBytes": 196616192
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 557.8142500000013,
+              "cumulativeBytes": 196616192
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 1902.4007920000004,
+              "cumulativeBytes": 202543104
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 4289.946291,
+              "cumulativeBytes": 399273984
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "method": "warm",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 4532.178958999997,
+              "cumulativeBytes": 197300224
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 706.3630000000012,
+              "cumulativeBytes": 197578752
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 1324.859457999999,
+              "cumulativeBytes": 197713920
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 1805.5139170000039,
+              "cumulativeBytes": 197758976
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "method": "warm",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 4282.212292000004,
+              "cumulativeBytes": 197402624
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 311.0563750000001,
+              "cumulativeBytes": 197734400
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 1368.5544999999984,
+              "cumulativeBytes": 197652480
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 1321.2469159999964,
+              "cumulativeBytes": 197832704
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "method": "direct",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 4012.828708000001,
+              "cumulativeBytes": 196739072
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 74.59116700000595,
+              "cumulativeBytes": 196743168
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 1565.0475000000006,
+              "cumulativeBytes": 202690560
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 4345.211291,
+              "cumulativeBytes": 399454208
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "project": "VS Code",
+      "revision": "f37e18ef4e3ac13a1500ee8c7ef7c580aa032496",
+      "configuration": "upstream/vscode.json",
+      "verification": "Ran the compiled function and checked its result, the main script and the codicon font. Checked the executable JavaScript against the saved SHA-256 for each edit, excluding the path-dependent inline source map.",
+      "runs": [
+        {
+          "round": 1,
+          "method": "direct",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 12501.55883305706,
+              "cumulativeBytes": 444915712
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 769.7173749329522,
+              "cumulativeBytes": 444915712
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 1274.6876670280471,
+              "cumulativeBytes": 445116416
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 15149.372208979912,
+              "cumulativeBytes": 883425280
+            }
+          ]
+        },
+        {
+          "round": 1,
+          "method": "warm",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 25152.31999999378,
+              "cumulativeBytes": 453378048
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 2032.712208922021,
+              "cumulativeBytes": 453300224
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 1755.5332910269499,
+              "cumulativeBytes": 453423104
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 4877.263000002131,
+              "cumulativeBytes": 454774784
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "method": "warm",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 24126.124499947764,
+              "cumulativeBytes": 453730304
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 1513.9268749626353,
+              "cumulativeBytes": 452947968
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 1761.463167029433,
+              "cumulativeBytes": 453013504
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 4213.399333995767,
+              "cumulativeBytes": 454197248
+            }
+          ]
+        },
+        {
+          "round": 2,
+          "method": "direct",
+          "samples": [
+            {
+              "step": "first",
+              "elapsedMs": 12427.524250000715,
+              "cumulativeBytes": 444751872
+            },
+            {
+              "step": "unchanged",
+              "elapsedMs": 674.9831249471754,
+              "cumulativeBytes": 444751872
+            },
+            {
+              "step": "edited",
+              "elapsedMs": 1585.3429170092568,
+              "cumulativeBytes": 444964864
+            },
+            {
+              "step": "switch",
+              "elapsedMs": 12581.874041934498,
+              "cumulativeBytes": 884101120
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

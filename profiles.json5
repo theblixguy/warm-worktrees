@@ -1,0 +1,82 @@
+[
+  {
+    executable: "tsc",
+    compiler: "typescript",
+    checkoutInputs: ["tsconfig.json"],
+  },
+  {
+    executable: "cargo",
+    checkoutInputs: ["Cargo.lock"],
+    when: {
+      subcommands: [
+        "build",
+        "b",
+        "check",
+        "c",
+        "test",
+        "t",
+        "run",
+        "r",
+        "bench",
+        "doc",
+        "clippy",
+        "rustc",
+        "rustdoc",
+      ],
+      skipFirstPrefix: "+",
+    },
+    caches: [
+      {
+        from: [
+          { option: "--target-dir" },
+          { env: "CARGO_TARGET_DIR" },
+          { env: "CARGO_BUILD_TARGET_DIR" },
+        ],
+        directory: "target",
+        copyToNewCheckouts: true,
+        manifest: {
+          name: "Cargo.toml",
+          locationOption: ["--manifest-path", "-m"],
+          locationKind: "file",
+          search: "all",
+        },
+      },
+      { from: [{ env: "CARGO_BUILD_BUILD_DIR" }], ignoreContains: "{" },
+    ],
+  },
+  {
+    executable: "swift",
+    checkoutInputs: ["Package.resolved"],
+    when: { subcommands: ["build", "test", "run"] },
+    caches: [
+      {
+        from: [
+          { env: "SWIFTPM_BUILD_DIR" },
+          { option: "--scratch-path" },
+          { option: "--build-path" },
+        ],
+        directory: ".build",
+        copyToNewCheckouts: ["out"],
+        manifest: { name: "Package.swift", locationOption: "--package-path" },
+      },
+    ],
+  },
+  {
+    executable: "xcodebuild",
+    checkoutInputs: [],
+    when: { flags: ["-scheme"] },
+    caches: [
+      {
+        directory: "DerivedData",
+        addOption: "-derivedDataPath",
+        copyToNewCheckouts: [
+          "CompilationCache.noindex",
+          "ModuleCache.noindex",
+          "SDKStatCaches.noindex",
+          "SDKExplicitPrecompiledModules",
+        ],
+      },
+    ],
+    remarks: { hit: "Cache hit", miss: "Cache miss" },
+  },
+]

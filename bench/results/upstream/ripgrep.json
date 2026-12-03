@@ -1,0 +1,161 @@
+{
+  "project": "ripgrep",
+  "upstream": "https://github.com/BurntSushi/ripgrep",
+  "tag": "15.1.0",
+  "revision": "af60c2de9d85e7f3d81c78601669468cf02dabab",
+  "command": [
+    "cargo",
+    "build",
+    "--locked",
+    "--offline",
+    "--message-format=json"
+  ],
+  "dependencies": "cargo fetch --locked into a project-local CARGO_HOME before measurement",
+  "edit": {
+    "file": "crates/core/flags/doc/version.rs",
+    "find": "ripgrep {digits}",
+    "replace": "ripgrep {digits} MARKER"
+  },
+  "verification": "Checked rg --version for the edited string and ran a literal search on stdin.",
+  "compilerCaches": "Each arm starts with fresh build directories and its own compiler module cache. OS file caches are not flushed.",
+  "warmBinary": {
+    "date": "2026-12-01",
+    "baseCommit": "c96f1e1429b6673d7bb721f1c018bb6fa75a1432",
+    "sha256": "0ccadb8aad8d3ddcdd6876de89765b6802fe8cbdaa1ffeef391154c187b87f26",
+    "profile": "release",
+    "optLevel": 3,
+    "rustc": "1.100.1",
+    "debugAssertions": false,
+    "rustSourceSha256": "41253127ef8b8bd6c7c9495d5617972e002f2c3c0f3b0fdb519966e4df3aa2be"
+  },
+  "toolchain": {
+    "macOS": "27.2.1",
+    "hardware": "Apple M3 Max",
+    "node": "26.13.1",
+    "cargo": "cargo 1.100.0 (3acc79c0c 2026-11-05)"
+  },
+  "disk": "Change in free space on the dedicated APFS container after setup. We read APFSContainerFree from diskutil until three samples taken at 500 ms intervals agreed.",
+  "parallel": "After the first build, three worktrees build different edits concurrently. Each then rebuilds three more edits. Time covers the slowest build in each batch.",
+  "sequential": {
+    "roundsPerMethod": 2,
+    "statistic": "median",
+    "steps": {
+      "first": {
+        "direct": {
+          "elapsedMs": 4051.755083000002,
+          "cumulativeBytes": 196657152.0
+        },
+        "warm": {
+          "elapsedMs": 4419.603646,
+          "cumulativeBytes": 197316608.0
+        }
+      },
+      "unchanged": {
+        "direct": {
+          "elapsedMs": 235.35110400000303,
+          "cumulativeBytes": 196659200.0
+        },
+        "warm": {
+          "elapsedMs": 887.7855630000013,
+          "cumulativeBytes": 197683200.0
+        }
+      },
+      "edited": {
+        "direct": {
+          "elapsedMs": 1469.2871869999963,
+          "cumulativeBytes": 202592256.0
+        },
+        "warm": {
+          "elapsedMs": 1577.065854499997,
+          "cumulativeBytes": 197773312.0
+        }
+      },
+      "switch": {
+        "direct": {
+          "elapsedMs": 4035.504291500003,
+          "cumulativeBytes": 399308800.0
+        },
+        "warm": {
+          "elapsedMs": 1609.6471459999993,
+          "cumulativeBytes": 197818368.0
+        }
+      },
+      "fresh": {
+        "direct": {
+          "elapsedMs": 4233.196708000005,
+          "cumulativeBytes": 595894272.0
+        },
+        "warm": {
+          "elapsedMs": 2553.515895499997,
+          "cumulativeBytes": 261128192.0
+        }
+      },
+      "total": {
+        "direct": {
+          "elapsedMs": 14025.09437350001,
+          "cumulativeBytes": 595894272.0
+        },
+        "warm": {
+          "elapsedMs": 11047.618104999994,
+          "cumulativeBytes": 261128192.0
+        }
+      }
+    }
+  },
+  "concurrent": {
+    "roundsPerMethod": 2,
+    "statistic": "median",
+    "steps": {
+      "first": {
+        "direct": {
+          "elapsedMs": 3932.546728999998,
+          "cumulativeBytes": 196630528.0
+        },
+        "warm": {
+          "elapsedMs": 4433.217854000002,
+          "cumulativeBytes": 197410816.0
+        }
+      },
+      "parallel": {
+        "direct": {
+          "elapsedMs": 5467.410749999996,
+          "cumulativeBytes": 595965952.0
+        },
+        "warm": {
+          "elapsedMs": 3066.0215000000026,
+          "cumulativeBytes": 324429824.0
+        }
+      },
+      "populated": {
+        "direct": {
+          "elapsedMs": 1664.554083500003,
+          "cumulativeBytes": 607731712.0
+        },
+        "warm": {
+          "elapsedMs": 1632.1578964999972,
+          "cumulativeBytes": 324868096.0
+        }
+      },
+      "populated2": {
+        "direct": {
+          "elapsedMs": 1473.2454999999954,
+          "cumulativeBytes": 607729664.0
+        },
+        "warm": {
+          "elapsedMs": 2011.3586670000004,
+          "cumulativeBytes": 324925440.0
+        }
+      },
+      "populated3": {
+        "direct": {
+          "elapsedMs": 2247.042833499996,
+          "cumulativeBytes": 607729664.0
+        },
+        "warm": {
+          "elapsedMs": 1647.1949170000007,
+          "cumulativeBytes": 324765696.0
+        }
+      }
+    }
+  }
+}

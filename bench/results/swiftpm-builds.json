@@ -1,0 +1,43 @@
+{
+  "direct": {
+    "medianMs": {
+      "edited": 2057.503104,
+      "firstBuild": 5977.8780625,
+      "switched": 5466.9435415,
+      "unchanged": 1523.4839585
+    },
+    "medianUsedBytes": 36253696,
+    "medianUsedBytesAfterBuild": {
+      "edited": 18534400,
+      "firstBuild": 18384896,
+      "switched": 36253696,
+      "unchanged": 18413568
+    }
+  },
+  "rounds": 2,
+  "warm": {
+    "medianMs": {
+      "edited": 2185.217813,
+      "firstBuild": 5944.7176245,
+      "switched": 2394.9083545000003,
+      "unchanged": 1794.7413125
+    },
+    "medianUsedBytes": 18661376,
+    "medianUsedBytesAfterBuild": {
+      "edited": 18624512,
+      "firstBuild": 18540544,
+      "switched": 18661376,
+      "unchanged": 18593792
+    }
+  },
+  "warmBinary": {
+    "date": "2026-12-01",
+    "baseCommit": "c96f1e1429b6673d7bb721f1c018bb6fa75a1432",
+    "sha256": "0ccadb8aad8d3ddcdd6876de89765b6802fe8cbdaa1ffeef391154c187b87f26",
+    "profile": "release",
+    "optLevel": 3,
+    "rustc": "1.100.1",
+    "debugAssertions": false,
+    "rustSourceSha256": "41253127ef8b8bd6c7c9495d5617972e002f2c3c0f3b0fdb519966e4df3aa2be"
+  }
+}

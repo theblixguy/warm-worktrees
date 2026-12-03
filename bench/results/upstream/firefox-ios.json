@@ -1,0 +1,211 @@
+{
+  "project": "firefox-ios",
+  "upstream": "https://github.com/mozilla-mobile/firefox-ios",
+  "revision": "4781eee5986ead9432544b8e0e6a6a73d943feac",
+  "command": [
+    "xcodebuild",
+    "-quiet",
+    "-project",
+    "firefox-ios/Client.xcodeproj",
+    "-scheme",
+    "Fennec",
+    "-configuration",
+    "Debug",
+    "-destination",
+    "generic/platform=iOS Simulator",
+    "-derivedDataPath",
+    "DerivedData",
+    "-clonedSourcePackagesDirPath",
+    "${BENCH_VOLUME}/SourcePackages",
+    "-packageCachePath",
+    "${BENCH_VOLUME}/package-cache",
+    "-onlyUsePackageVersionsFromResolvedFile",
+    "-scmProvider",
+    "system",
+    "-skipMacroValidation",
+    "-jobs",
+    "8",
+    "CODE_SIGNING_ALLOWED=NO",
+    "ARCHS=arm64",
+    "build"
+  ],
+  "xcodeSettings": [
+    "CLANG_MODULE_CACHE_PATH=$(BUILD_DIR)/../../ModuleCache.noindex",
+    "COMPILATION_CACHE_CAS_PATH=$(BUILD_DIR)/../../CompilationCache.noindex"
+  ],
+  "dependencies": "Bootstrapped the pinned source once and copied its generated inputs into each checkout. Used locked Swift dependencies. Concurrent worktrees had separate APFS clones of the prefetched checkouts.",
+  "edit": {
+    "file": "firefox-ios/Client/Application/AppDelegate.swift",
+    "find": "willFinishLaunchingWithOptions begin",
+    "replace": "willFinishLaunchingWithOptions begin MARKER"
+  },
+  "warmConfig": {
+    "includeIgnored": [
+      ".tools/swiftlint/0.65.0/LICENSE",
+      ".tools/swiftlint/0.65.0/swiftlint",
+      "firefox-ios/Client/Assets/AddressFormManager.js",
+      "firefox-ios/Client/Assets/AllFramesAtDocumentEnd.js",
+      "firefox-ios/Client/Assets/AllFramesAtDocumentStart.js",
+      "firefox-ios/Client/Assets/AutofillAllFramesAtDocumentStart.js",
+      "firefox-ios/Client/Assets/MainFrameAtDocumentEnd.js",
+      "firefox-ios/Client/Assets/MainFrameAtDocumentStart.js",
+      "firefox-ios/Client/Assets/MainFrameAtDocumentStart.js.LICENSE.txt",
+      "firefox-ios/Client/Assets/NightModeAllFramesAtDocumentStart.js",
+      "firefox-ios/Client/Assets/ProxyLeakGuardAllFramesAtDocumentStart.js",
+      "firefox-ios/Client/Assets/TranslationsEngine.js",
+      "firefox-ios/Client/Assets/WebcompatAllFramesAtDocumentStart.js",
+      "firefox-ios/Client/Assets/translations-engine.worker.js",
+      "firefox-ios/bin/nimbus-fml-configuration.local.sh",
+      "firefox-ios/bin/nimbus-fml.sh"
+    ],
+    "retain": [
+      "firefox-ios/Client/Generated",
+      "firefox-ios/.venv",
+      "firefox-ios/build/nimbus",
+      "firefox-ios/Storage/Generated"
+    ]
+  },
+  "verification": "Verified that the simulator app had an arm64 executable and contained the launch message for that worktree.",
+  "compilerCaches": "Each arm starts with fresh build directories and its own compiler module cache. OS file caches are not flushed.",
+  "warmBinary": {
+    "date": "2026-12-01",
+    "baseCommit": "c96f1e1429b6673d7bb721f1c018bb6fa75a1432",
+    "sha256": "0ccadb8aad8d3ddcdd6876de89765b6802fe8cbdaa1ffeef391154c187b87f26",
+    "profile": "release",
+    "optLevel": 3,
+    "rustc": "1.100.1",
+    "debugAssertions": false,
+    "rustSourceSha256": "41253127ef8b8bd6c7c9495d5617972e002f2c3c0f3b0fdb519966e4df3aa2be"
+  },
+  "toolchain": {
+    "macOS": "27.2.1",
+    "hardware": "Apple M3 Max",
+    "xcode": "27.2 (27B52)",
+    "swift": "6.4.2",
+    "node": "26.13.1"
+  },
+  "disk": "Change in free space on the dedicated APFS container after setup. We read APFSContainerFree from diskutil until three samples taken at 500 ms intervals agreed.",
+  "parallel": "Three worktrees build together after the first build in one worktree. After the first incremental batch, each worktree receives two further edits for the steady-state comparison.",
+  "sequential": {
+    "roundsPerMethod": 1,
+    "statistic": "median",
+    "steps": {
+      "first": {
+        "direct": {
+          "elapsedMs": 209885.468542,
+          "cumulativeBytes": 3059650560
+        },
+        "warm": {
+          "elapsedMs": 183923.8659160001,
+          "cumulativeBytes": 3135057920
+        }
+      },
+      "unchanged": {
+        "direct": {
+          "elapsedMs": 23036.461333999992,
+          "cumulativeBytes": 3132702720
+        },
+        "warm": {
+          "elapsedMs": 26839.21204100002,
+          "cumulativeBytes": 3225288704
+        }
+      },
+      "edited": {
+        "direct": {
+          "elapsedMs": 47456.149041999946,
+          "cumulativeBytes": 3211669504
+        },
+        "warm": {
+          "elapsedMs": 37602.27070899983,
+          "cumulativeBytes": 3313709056
+        }
+      },
+      "switch": {
+        "direct": {
+          "elapsedMs": 201434.96183299995,
+          "cumulativeBytes": 6170181632
+        },
+        "warm": {
+          "elapsedMs": 38085.39549999987,
+          "cumulativeBytes": 3402821632
+        }
+      },
+      "fresh": {
+        "direct": {
+          "elapsedMs": 183603.03125,
+          "cumulativeBytes": 9131651072
+        },
+        "warm": {
+          "elapsedMs": 187010.14100000006,
+          "cumulativeBytes": 6429339648
+        }
+      },
+      "total": {
+        "direct": {
+          "elapsedMs": 665416.0720009999,
+          "cumulativeBytes": 9131651072
+        },
+        "warm": {
+          "elapsedMs": 473460.8851659999,
+          "cumulativeBytes": 6429339648
+        }
+      }
+    }
+  },
+  "concurrent": {
+    "roundsPerMethod": 1,
+    "statistic": "median",
+    "steps": {
+      "first": {
+        "direct": {
+          "elapsedMs": 189430.335709,
+          "cumulativeBytes": 3052810240
+        },
+        "warm": {
+          "elapsedMs": 183753.60195799998,
+          "cumulativeBytes": 3139256320
+        }
+      },
+      "parallel": {
+        "direct": {
+          "elapsedMs": 249419.435333,
+          "cumulativeBytes": 9064747008
+        },
+        "warm": {
+          "elapsedMs": 276810.65645899996,
+          "cumulativeBytes": 9427283968
+        }
+      },
+      "populated": {
+        "direct": {
+          "elapsedMs": 56526.121250000026,
+          "cumulativeBytes": 9303875584
+        },
+        "warm": {
+          "elapsedMs": 55297.294790999964,
+          "cumulativeBytes": 9698861056
+        }
+      },
+      "steady01": {
+        "direct": {
+          "elapsedMs": 49360.191542000044,
+          "cumulativeBytes": 9541849088
+        },
+        "warm": {
+          "elapsedMs": 44686.00654199999,
+          "cumulativeBytes": 9964761088
+        }
+      },
+      "steady02": {
+        "direct": {
+          "elapsedMs": 45495.322209000005,
+          "cumulativeBytes": 9703772160
+        },
+        "warm": {
+          "elapsedMs": 43590.26220800006,
+          "cumulativeBytes": 10144083968
+        }
+      }
+    }
+  }
+}

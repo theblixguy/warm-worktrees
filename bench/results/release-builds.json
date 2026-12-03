@@ -1,0 +1,411 @@
+{
+  "measuredOn": "2026-12-02",
+  "timeUnit": "seconds",
+  "runsPerScenario": 3,
+  "scenarios": [
+    {
+      "project": "AEPServices",
+      "build": "Cold",
+      "meanSeconds": 6.918454180666663
+    },
+    {
+      "project": "AEPServices",
+      "build": "Unchanged",
+      "meanSeconds": 1.5733239863333304
+    },
+    {
+      "project": "AEPServices",
+      "build": "One edit",
+      "meanSeconds": 2.418693861333334
+    },
+    {
+      "project": "AEPServices",
+      "build": "Switch worktrees",
+      "meanSeconds": 2.461249680666668
+    },
+    {
+      "project": "AEPServices",
+      "build": "Fresh checkout",
+      "meanSeconds": 6.467954416666667
+    },
+    {
+      "project": "AEPServices",
+      "build": "Two new checkouts",
+      "meanSeconds": 8.364586139
+    },
+    {
+      "project": "AEPServices",
+      "build": "Three reused checkouts",
+      "meanSeconds": 3.0672200279999986
+    },
+    {
+      "project": "AEPServices with shared cache",
+      "build": "Two new checkouts",
+      "meanSeconds": 5.575734541666665
+    },
+    {
+      "project": "AEPServices with shared cache",
+      "build": "Three reused checkouts",
+      "meanSeconds": 3.5827332919999995
+    },
+    {
+      "project": "SwiftSyntax",
+      "build": "Cold",
+      "meanSeconds": 12.895498305666669
+    },
+    {
+      "project": "SwiftSyntax",
+      "build": "Unchanged",
+      "meanSeconds": 2.424786583666668
+    },
+    {
+      "project": "SwiftSyntax",
+      "build": "One edit",
+      "meanSeconds": 3.644797486333334
+    },
+    {
+      "project": "SwiftSyntax",
+      "build": "Switch worktrees",
+      "meanSeconds": 3.0351860000000017
+    },
+    {
+      "project": "SwiftSyntax",
+      "build": "Fresh checkout",
+      "meanSeconds": 11.396070541666665
+    },
+    {
+      "project": "SwiftSyntax",
+      "build": "Two new checkouts",
+      "meanSeconds": 16.241846333333335
+    },
+    {
+      "project": "SwiftSyntax",
+      "build": "Three reused checkouts",
+      "meanSeconds": 3.406250027333338
+    },
+    {
+      "project": "Ninja",
+      "build": "Cold",
+      "meanSeconds": 1.0026657083333332
+    },
+    {
+      "project": "Ninja",
+      "build": "Unchanged",
+      "meanSeconds": 0.1671511389999999
+    },
+    {
+      "project": "Ninja",
+      "build": "One edit",
+      "meanSeconds": 0.3699085690000002
+    },
+    {
+      "project": "Ninja",
+      "build": "Switch worktrees",
+      "meanSeconds": 0.3858967360000003
+    },
+    {
+      "project": "Ninja",
+      "build": "Fresh checkout",
+      "meanSeconds": 0.957231819333334
+    },
+    {
+      "project": "Ninja",
+      "build": "Two new checkouts",
+      "meanSeconds": 1.483004610666666
+    },
+    {
+      "project": "Ninja",
+      "build": "Three reused checkouts",
+      "meanSeconds": 0.382854389000001
+    },
+    {
+      "project": "ripgrep",
+      "build": "Cold",
+      "meanSeconds": 4.3242287919999995
+    },
+    {
+      "project": "ripgrep",
+      "build": "Unchanged",
+      "meanSeconds": 0.29558095833332965
+    },
+    {
+      "project": "ripgrep",
+      "build": "One edit",
+      "meanSeconds": 1.3265395696666662
+    },
+    {
+      "project": "ripgrep",
+      "build": "Switch worktrees",
+      "meanSeconds": 1.292047541999999
+    },
+    {
+      "project": "ripgrep",
+      "build": "Fresh checkout",
+      "meanSeconds": 2.352520930666668
+    },
+    {
+      "project": "ripgrep",
+      "build": "Two new checkouts",
+      "meanSeconds": 2.753355083333332
+    },
+    {
+      "project": "ripgrep",
+      "build": "Three reused checkouts",
+      "meanSeconds": 1.5322150693333314
+    },
+    {
+      "project": "Firefox for iOS",
+      "build": "Cold",
+      "meanSeconds": 178.01701215266667
+    },
+    {
+      "project": "Firefox for iOS",
+      "build": "Two new checkouts",
+      "meanSeconds": 238.1201093196668
+    },
+    {
+      "project": "Firefox for iOS",
+      "build": "Three reused checkouts",
+      "meanSeconds": 51.40049772200012
+    },
+    {
+      "project": "Firefox for iOS",
+      "build": "Unchanged",
+      "meanSeconds": 20.047079069666488
+    },
+    {
+      "project": "Firefox for iOS",
+      "build": "One edit",
+      "meanSeconds": 35.40355863899994
+    },
+    {
+      "project": "Firefox for iOS",
+      "build": "Switch worktrees",
+      "meanSeconds": 36.33447498600007
+    },
+    {
+      "project": "Firefox for iOS",
+      "build": "Fresh checkout",
+      "meanSeconds": 177.36883266666663
+    },
+    {
+      "project": "Four AEPServices worktrees",
+      "build": "Prime",
+      "meanSeconds": 10.984524791333339
+    },
+    {
+      "project": "Four AEPServices worktrees",
+      "build": "Serial edits",
+      "meanSeconds": 9.728362167000002
+    },
+    {
+      "project": "Four AEPServices worktrees",
+      "build": "Concurrent edits",
+      "meanSeconds": 3.4519505973333335
+    },
+    {
+      "project": "VS Code",
+      "build": "Cold",
+      "meanSeconds": 23.97688994471294
+    },
+    {
+      "project": "VS Code",
+      "build": "Unchanged",
+      "meanSeconds": 3.723934930671627
+    },
+    {
+      "project": "VS Code",
+      "build": "One edit",
+      "meanSeconds": 2.099296013979862
+    },
+    {
+      "project": "VS Code",
+      "build": "Switch worktrees",
+      "meanSeconds": 2.793078222312033
+    },
+    {
+      "project": "VS Code",
+      "build": "Fresh checkout",
+      "meanSeconds": 21.757879778005492
+    },
+    {
+      "project": "VS Code with restored output caches",
+      "build": "Cold",
+      "meanSeconds": 26.113538347301073
+    },
+    {
+      "project": "VS Code with restored output caches",
+      "build": "Unchanged",
+      "meanSeconds": 2.804791708321621
+    },
+    {
+      "project": "VS Code with restored output caches",
+      "build": "One edit",
+      "meanSeconds": 4.773560583281021
+    },
+    {
+      "project": "VS Code with restored output caches",
+      "build": "Switch worktrees",
+      "meanSeconds": 3.437343139007377
+    },
+    {
+      "project": "VS Code with restored output caches",
+      "build": "Fresh checkout",
+      "meanSeconds": 19.722655138970975
+    },
+    {
+      "project": "VS Code",
+      "build": "Two new checkouts",
+      "meanSeconds": 27.312696055315126
+    },
+    {
+      "project": "VS Code",
+      "build": "Three reused checkouts",
+      "meanSeconds": 2.893834250008998
+    },
+    {
+      "project": "VS Code with restored output caches",
+      "build": "Two new checkouts",
+      "meanSeconds": 28.582834986310143
+    },
+    {
+      "project": "VS Code with restored output caches",
+      "build": "Three reused checkouts",
+      "meanSeconds": 6.925043624670555
+    },
+    {
+      "project": "cargo cache copy (default)",
+      "build": "Original build",
+      "meanSeconds": 0.544807222
+    },
+    {
+      "project": "cargo cache copy (default)",
+      "build": "Edited build",
+      "meanSeconds": 0.44652040266666665
+    },
+    {
+      "project": "cargo cache copy (entries)",
+      "build": "Original build",
+      "meanSeconds": 0.515763611
+    },
+    {
+      "project": "cargo cache copy (entries)",
+      "build": "Edited build",
+      "meanSeconds": 0.44789840266666664
+    },
+    {
+      "project": "typecheck cache copy (build-info)",
+      "build": "Original build",
+      "meanSeconds": 0.6967676946666667
+    },
+    {
+      "project": "typecheck cache copy (build-info)",
+      "build": "Edited build",
+      "meanSeconds": 0.6114089166666666
+    },
+    {
+      "project": "typecheck cache copy (cold)",
+      "build": "Original build",
+      "meanSeconds": 0.701857458
+    },
+    {
+      "project": "typecheck cache copy (cold)",
+      "build": "Edited build",
+      "meanSeconds": 0.7219036803333333
+    },
+    {
+      "project": "emit cache copy (cold)",
+      "build": "Original build",
+      "meanSeconds": 0.6718806523333333
+    },
+    {
+      "project": "emit cache copy (cold)",
+      "build": "Edited build",
+      "meanSeconds": 0.7194943883333333
+    },
+    {
+      "project": "emit cache copy (outputs)",
+      "build": "Original build",
+      "meanSeconds": 0.6828219023333333
+    },
+    {
+      "project": "emit cache copy (outputs)",
+      "build": "Edited build",
+      "meanSeconds": 0.612544889
+    },
+    {
+      "project": "swift cache copy (cold)",
+      "build": "Original build",
+      "meanSeconds": 5.124738763333333
+    },
+    {
+      "project": "swift cache copy (cold)",
+      "build": "Edited build",
+      "meanSeconds": 5.046398680666666
+    },
+    {
+      "project": "swift cache copy (out)",
+      "build": "Original build",
+      "meanSeconds": 5.168655153
+    },
+    {
+      "project": "swift cache copy (out)",
+      "build": "Edited build",
+      "meanSeconds": 2.5081776663333333
+    },
+    {
+      "project": "swift cache copy (products)",
+      "build": "Original build",
+      "meanSeconds": 5.142544638666666
+    },
+    {
+      "project": "swift cache copy (products)",
+      "build": "Edited build",
+      "meanSeconds": 5.1234419996666665
+    },
+    {
+      "project": "xcodebuild cache copy (default)",
+      "build": "Original build",
+      "meanSeconds": 7.888957611
+    },
+    {
+      "project": "xcodebuild cache copy (default)",
+      "build": "Edited build",
+      "meanSeconds": 2.7719842083333335
+    },
+    {
+      "project": "xcodebuild cache copy (selected)",
+      "build": "Original build",
+      "meanSeconds": 7.92875857
+    },
+    {
+      "project": "xcodebuild cache copy (selected)",
+      "build": "Edited build",
+      "meanSeconds": 5.3397822223333336
+    },
+    {
+      "project": "Small SwiftPM executable",
+      "build": "edited",
+      "meanSeconds": 2.1402150276666667
+    },
+    {
+      "project": "Small SwiftPM executable",
+      "build": "firstBuild",
+      "meanSeconds": 5.698221277666667
+    },
+    {
+      "project": "Small SwiftPM executable",
+      "build": "switched",
+      "meanSeconds": 2.1641733606666667
+    },
+    {
+      "project": "Small SwiftPM executable",
+      "build": "unchanged",
+      "meanSeconds": 1.6569792083333335
+    }
+  ],
+  "warmBinary": {
+    "sha256": "99664440a494cf6854b711dbf6887ff3e519e5a62c89700931506361add34f2b",
+    "profile": "release"
+  }
+}

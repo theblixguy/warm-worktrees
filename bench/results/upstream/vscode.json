@@ -1,0 +1,213 @@
+{
+  "project": "VS Code",
+  "upstream": "https://github.com/microsoft/vscode",
+  "revision": "f37e18ef4e3ac13a1500ee8c7ef7c580aa032496",
+  "command": [
+    "pnpm",
+    "run",
+    "build-fast",
+    "--client-only"
+  ],
+  "dependencies": "Root and build lockfiles prefetched into a single pnpm store on the benchmark APFS volume. Both methods ran the two offline installs in warmConfig.prepare on first use of each build directory with lifecycle scripts disabled. Only the client transpile and its prerequisites ran. The unused Copilot extension LFS test database remained a pointer.",
+  "edit": {
+    "file": "src/vs/base/common/numbers.ts",
+    "original": "return '1M';",
+    "replacement": "return '<marker>';",
+    "worktrees": "A starts at the upstream commit. B and C each have one branch commit with their own marker. Further edits are uncommitted."
+  },
+  "warmArgs": [
+    "run",
+    "--raw",
+    "--pool-size",
+    "3",
+    "--"
+  ],
+  "warmConfig": {
+    "prepare": [
+      {
+        "run": [
+          "pnpm",
+          "--filter",
+          ".",
+          "install",
+          "--offline",
+          "--frozen-lockfile",
+          "--ignore-scripts",
+          "--store-dir",
+          "$BENCH_VOLUME/store"
+        ],
+        "inputs": [
+          "package.json",
+          "pnpm-lock.yaml",
+          "pnpm-workspace.yaml",
+          ".pnpmfile.mjs"
+        ],
+        "outputs": [
+          "node_modules"
+        ]
+      },
+      {
+        "run": [
+          "pnpm",
+          "--dir",
+          "build",
+          "install",
+          "--offline",
+          "--frozen-lockfile",
+          "--ignore-scripts",
+          "--store-dir",
+          "$BENCH_VOLUME/store"
+        ],
+        "inputs": [
+          "build/package.json",
+          "build/pnpm-lock.yaml",
+          "build/pnpm-workspace.yaml",
+          "build/.pnpmfile.mjs"
+        ],
+        "outputs": [
+          "build/node_modules"
+        ]
+      }
+    ],
+    "retain": [
+      "out",
+      ".build/build-fast",
+      "src/vs/base/browser/ui/codicons/codicon/codicon.ttf"
+    ]
+  },
+  "verification": "After each build, called formatTokenCount(999999) from out/vs/base/common/numbers.js in the actual build directory and checked the expected worktree-specific value. Also checked out/main.js and the copied codicon font. For every recorded module SHA-256, reproduced the full emitted bytes using its build path in the inline source map. The executable JavaScript matched between methods for the same edit.",
+  "parallelSetup": "The concurrent test starts from a fresh fixture with only A built before the first three simultaneous edits. The follow-up changes each file again.",
+  "warmBinary": {
+    "date": "2026-12-01",
+    "baseCommit": "c96f1e1429b6673d7bb721f1c018bb6fa75a1432",
+    "sha256": "0ccadb8aad8d3ddcdd6876de89765b6802fe8cbdaa1ffeef391154c187b87f26",
+    "profile": "release",
+    "optLevel": 3,
+    "rustc": "1.100.1",
+    "debugAssertions": false,
+    "rustSourceSha256": "41253127ef8b8bd6c7c9495d5617972e002f2c3c0f3b0fdb519966e4df3aa2be"
+  },
+  "toolchain": {
+    "macOS": "27.2.1 (26B131)",
+    "machine": "Apple M3 Max",
+    "node": "24.22.3",
+    "pnpm": "12.16.0",
+    "git": "2.56.1"
+  },
+  "measurement": "Each method starts with three clean checkouts and an empty build history. Elapsed time includes preparation through process exit. Concurrent steps time the batch as a whole. Disk figures measure free space on an isolated APFS sparse image after three identical readings 500 ms apart. They include new build checkouts and all build products. The original checkouts and prefetched store precede the baseline.",
+  "disk": "Change in APFSContainerFree reported by diskutil for the dedicated benchmark container.",
+  "verifiedJavaScriptSha256ByReturnValue": {
+    "1M": "9478f5eb76014af5643211f08e0d9a418b4e17f7d75ea0897564f795f55fcc88",
+    "parallel-1-A": "e13eafc8832260aee4fed66591bbb7f393a23aeb5bcd6640f0335c76bdc7c7f2",
+    "parallel-1-B": "ec7aad56bd05fd1225527262a06a6658d62e98ddc76ee37cefe5da2efaf4960f",
+    "parallel-1-C": "e1271ad242b265fd4e6881d0bb0110ec53fa8224dc52e1748874a03c46bc6a53",
+    "parallel-2-A": "b116ee9153c901b2344abd0b5c82d4e06b8c8f46187c13ba5c9317df0a19a745",
+    "parallel-2-B": "e0e42f472b11f7aaef6f567b037c528bf19d6dbe15863f2e74db829daef3b0ed",
+    "parallel-2-C": "0d42a8649434e03fe626c20cd7b18d1c56390180aa08b2ef196b2e681a95da2e",
+    "edit-A": "dc9000a38e74adafec84642084e0fd98e9961185efa52d45d29a36c5a45d9987",
+    "branch-B": "99fe379919e22efa96e75b287549c2baaa57e6bee5aaad1b50ddf1d153a9fb50",
+    "branch-C": "acd9749e46bdda902db1d96f52d60adf061476bc5e42dbe1723d4b2ffb377f4f"
+  },
+  "sequential": {
+    "roundsPerMethod": 2,
+    "statistic": "median",
+    "steps": {
+      "first": {
+        "direct": {
+          "elapsedMs": 16269.986604514997,
+          "cumulativeBytes": 444772352.0
+        },
+        "warm": {
+          "elapsedMs": 27988.517228979617,
+          "cumulativeBytes": 458096640.0
+        }
+      },
+      "unchanged": {
+        "direct": {
+          "elapsedMs": 861.1040620598942,
+          "cumulativeBytes": 444893184.0
+        },
+        "warm": {
+          "elapsedMs": 2379.4012499856763,
+          "cumulativeBytes": 454879232.0
+        }
+      },
+      "edited": {
+        "direct": {
+          "elapsedMs": 1514.2937080236152,
+          "cumulativeBytes": 444919808.0
+        },
+        "warm": {
+          "elapsedMs": 2509.1674790601246,
+          "cumulativeBytes": 454248448.0
+        }
+      },
+      "switch": {
+        "direct": {
+          "elapsedMs": 17360.115895513445,
+          "cumulativeBytes": 886423552.0
+        },
+        "warm": {
+          "elapsedMs": 4357.428124989383,
+          "cumulativeBytes": 455624704.0
+        }
+      },
+      "fresh": {
+        "direct": {
+          "elapsedMs": 15757.234457996674,
+          "cumulativeBytes": 1328289792.0
+        },
+        "warm": {
+          "elapsedMs": 30010.783374484163,
+          "cumulativeBytes": 913096704.0
+        }
+      },
+      "total": {
+        "direct": {
+          "elapsedMs": 51762.734728108626,
+          "cumulativeBytes": 1328289792.0
+        },
+        "warm": {
+          "elapsedMs": 67245.29745749896,
+          "cumulativeBytes": 913096704.0
+        }
+      }
+    }
+  },
+  "concurrent": {
+    "roundsPerMethod": 2,
+    "statistic": "median",
+    "steps": {
+      "first": {
+        "direct": {
+          "elapsedMs": 16265.06379141938,
+          "cumulativeBytes": 444954624.0
+        },
+        "warm": {
+          "elapsedMs": 27750.425457954407,
+          "cumulativeBytes": 460777472.0
+        }
+      },
+      "firstBatch": {
+        "direct": {
+          "elapsedMs": 27461.735207994934,
+          "cumulativeBytes": 1335603200.0
+        },
+        "warm": {
+          "elapsedMs": 45359.881187498104,
+          "cumulativeBytes": 1378848768.0
+        }
+      },
+      "rebuildBatch": {
+        "direct": {
+          "elapsedMs": 1422.7252085111104,
+          "cumulativeBytes": 1335250944.0
+        },
+        "warm": {
+          "elapsedMs": 3210.4967499617487,
+          "cumulativeBytes": 1375373312.0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+name: Bug report
+description: Report something that went wrong while using Warm.
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem and include any relevant output.
+    validations:
+      required: true
+  - type: textarea
+    id: expected-behaviour
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How can we reproduce it?
+      description: Include the commands you ran and any edits or worktree switches between runs. If the issue depends on your warm.json5 settings, include the relevant part.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include your Warm and macOS versions. You can get the Warm version with `warm --version`.
+    validations:
+      required: true

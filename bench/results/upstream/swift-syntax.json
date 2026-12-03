@@ -1,0 +1,161 @@
+{
+  "project": "swift-syntax",
+  "upstream": "https://github.com/swiftlang/swift-syntax",
+  "tag": "602.0.0",
+  "revision": "4799286537280063c85a32f09884cfbca301b1a1",
+  "command": [
+    "swift",
+    "build",
+    "--target",
+    "SwiftParser"
+  ],
+  "dependencies": "SwiftParser has no external package dependencies. Each measurement has its own compiler module cache.",
+  "edit": {
+    "file": "Sources/SwiftParser/Parser.swift",
+    "find": "public struct Parser {",
+    "replace": "public struct Parser {\n  public static func warmBenchmarkValue() -> String { \"MARKER\" }"
+  },
+  "verification": "Linked a small client against the compiled target objects, parsed let answer = 42 and checked its round-trip source, diagnostics flag and edited API result.",
+  "compilerCaches": "Each arm starts with fresh build directories and its own compiler module cache. OS file caches are not flushed.",
+  "warmBinary": {
+    "date": "2026-12-01",
+    "baseCommit": "c96f1e1429b6673d7bb721f1c018bb6fa75a1432",
+    "sha256": "0ccadb8aad8d3ddcdd6876de89765b6802fe8cbdaa1ffeef391154c187b87f26",
+    "profile": "release",
+    "optLevel": 3,
+    "rustc": "1.100.1",
+    "debugAssertions": false,
+    "rustSourceSha256": "41253127ef8b8bd6c7c9495d5617972e002f2c3c0f3b0fdb519966e4df3aa2be"
+  },
+  "toolchain": {
+    "macOS": "27.2.1",
+    "hardware": "Apple M3 Max",
+    "swift": "6.4.2",
+    "node": "26.13.1"
+  },
+  "disk": "Change in free space on the dedicated APFS container after setup. We read APFSContainerFree from diskutil until three samples taken at 500 ms intervals agreed.",
+  "parallel": "After the first build, three worktrees build different edits concurrently. Each then rebuilds three more edits. Time covers the slowest build in each batch.",
+  "measurement": "SwiftPM reports its own build duration. The elapsed time also includes process startup, checkout preparation and cache publication when applicable.",
+  "sequential": {
+    "roundsPerMethod": 2,
+    "statistic": "median",
+    "steps": {
+      "first": {
+        "direct": {
+          "elapsedMs": 15948.495395500011,
+          "cumulativeBytes": 217602048.0
+        },
+        "warm": {
+          "elapsedMs": 17278.52218800001,
+          "cumulativeBytes": 220710912.0
+        }
+      },
+      "unchanged": {
+        "direct": {
+          "elapsedMs": 1838.1061670000054,
+          "cumulativeBytes": 217618432.0
+        },
+        "warm": {
+          "elapsedMs": 2654.4618749999936,
+          "cumulativeBytes": 221593600.0
+        }
+      },
+      "edited": {
+        "direct": {
+          "elapsedMs": 4219.126062499994,
+          "cumulativeBytes": 218873856.0
+        },
+        "warm": {
+          "elapsedMs": 3517.7710835000034,
+          "cumulativeBytes": 221448192.0
+        }
+      },
+      "switch": {
+        "direct": {
+          "elapsedMs": 12727.671229000007,
+          "cumulativeBytes": 405409792.0
+        },
+        "warm": {
+          "elapsedMs": 7540.0598745000025,
+          "cumulativeBytes": 221865984.0
+        }
+      },
+      "fresh": {
+        "direct": {
+          "elapsedMs": 13675.870624500003,
+          "cumulativeBytes": 591878144.0
+        },
+        "warm": {
+          "elapsedMs": 14414.269874500002,
+          "cumulativeBytes": 375838720.0
+        }
+      },
+      "total": {
+        "direct": {
+          "elapsedMs": 48409.26947850002,
+          "cumulativeBytes": 591878144.0
+        },
+        "warm": {
+          "elapsedMs": 45405.08489550001,
+          "cumulativeBytes": 375838720.0
+        }
+      }
+    }
+  },
+  "concurrent": {
+    "roundsPerMethod": 2,
+    "statistic": "median",
+    "steps": {
+      "first": {
+        "direct": {
+          "elapsedMs": 13984.5391665,
+          "cumulativeBytes": 217716736.0
+        },
+        "warm": {
+          "elapsedMs": 15074.797000000006,
+          "cumulativeBytes": 220151808.0
+        }
+      },
+      "parallel": {
+        "direct": {
+          "elapsedMs": 15415.960875000004,
+          "cumulativeBytes": 592105472.0
+        },
+        "warm": {
+          "elapsedMs": 16003.6681045,
+          "cumulativeBytes": 529645568.0
+        }
+      },
+      "populated": {
+        "direct": {
+          "elapsedMs": 2631.5854795000014,
+          "cumulativeBytes": 592134144.0
+        },
+        "warm": {
+          "elapsedMs": 3876.027854000007,
+          "cumulativeBytes": 531863552.0
+        }
+      },
+      "populated2": {
+        "direct": {
+          "elapsedMs": 2633.1481044999964,
+          "cumulativeBytes": 592078848.0
+        },
+        "warm": {
+          "elapsedMs": 3125.350708500002,
+          "cumulativeBytes": 532158464.0
+        }
+      },
+      "populated3": {
+        "direct": {
+          "elapsedMs": 4221.554645499986,
+          "cumulativeBytes": 592072704.0
+        },
+        "warm": {
+          "elapsedMs": 2949.445875000005,
+          "cumulativeBytes": 532359168.0
+        }
+      }
+    }
+  }
+}

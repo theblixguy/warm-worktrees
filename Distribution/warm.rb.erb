@@ -1,0 +1,50 @@
+<%
+tag = ENV.fetch("GITHUB_REF_NAME")
+digests = $stdin.each_line.to_h do |line|
+  digest, file = line.split
+  raise "Invalid SHA256SUMS entry: #{line}" unless file && /\A[0-9a-f]{64}\z/.match?(digest)
+  [file, digest]
+end
+checksum = ->(platform) { digests.fetch("warm-#{tag}-#{platform}.tar.gz") }
+-%>
+class Warm < Formula
+  desc "Reuse build checkouts across Git worktrees"
+  homepage "https://github.com/theblixguy/warm-worktrees"
+  version "<%= tag.delete_prefix("v") %>"
+  license "MIT"
+
+  archive = "#{homepage}/releases/download/v#{version}/warm-v#{version}"
+
+  on_macos do
+    on_arm do
+      url "#{archive}-macos-arm64.tar.gz"
+      sha256 "<%= checksum.call("macos-arm64") %>"
+    end
+
+    on_intel do
+      url "#{archive}-macos-x86_64.tar.gz"
+      sha256 "<%= checksum.call("macos-x86_64") %>"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "#{archive}-linux-arm64.tar.gz"
+      sha256 "<%= checksum.call("linux-arm64") %>"
+    end
+
+    on_intel do
+      url "#{archive}-linux-x86_64.tar.gz"
+      sha256 "<%= checksum.call("linux-x86_64") %>"
+    end
+  end
+
+  def install
+    bin.install "warm"
+  end
+
+  test do
+    assert_equal version.to_s, shell_output("#{bin}/warm --version").strip
+    assert_match "warm run", shell_output("#{bin}/warm commands")
+  end
+end

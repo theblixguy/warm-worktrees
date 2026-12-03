@@ -1,0 +1,383 @@
+{
+  "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "macOS": "27.2.1",
+  "node": "v26.13.1",
+  "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)\nTarget: arm64-apple-macosx27.2.0",
+  "typescript": "Version 7.0.2",
+  "xcode": "Xcode 27.2\nBuild version 27B52",
+  "warmBinary": {
+    "date": "2026-12-01",
+    "baseCommit": "c96f1e1429b6673d7bb721f1c018bb6fa75a1432",
+    "sha256": "0ccadb8aad8d3ddcdd6876de89765b6802fe8cbdaa1ffeef391154c187b87f26",
+    "profile": "release",
+    "optLevel": 3,
+    "rustc": "1.100.1",
+    "debugAssertions": false,
+    "rustSourceSha256": "41253127ef8b8bd6c7c9495d5617972e002f2c3c0f3b0fdb519966e4df3aa2be"
+  },
+  "rounds": 3,
+  "summaries": [
+    {
+      "tool": "xcodebuild",
+      "policy": "direct",
+      "medianOriginalBuildMs": 8128.738625000001,
+      "medianEditedBuildMs": 5200.013207999999,
+      "medianUsedBytes": 100732928,
+      "medianOriginalBuildDeliveryMs": 0.0,
+      "medianEditedBuildSyncMs": 0.0,
+      "medianEditedBuildRestoreMs": 0.0,
+      "medianOriginalBuildBytes": 80990208,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": []
+        }
+      ]
+    },
+    {
+      "tool": "xcodebuild",
+      "policy": "default",
+      "medianOriginalBuildMs": 7948.440292,
+      "medianEditedBuildMs": 2885.4684580000003,
+      "medianUsedBytes": 85680128,
+      "medianOriginalBuildDeliveryMs": 12.411458,
+      "medianEditedBuildSyncMs": 111.805959,
+      "medianEditedBuildRestoreMs": 37.286373999999995,
+      "medianOriginalBuildBytes": 81121280,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": [
+            "DerivedData/CompilationCache.noindex",
+            "DerivedData/ModuleCache.noindex",
+            "DerivedData/SDKStatCaches.noindex",
+            "DerivedData/SDKExplicitPrecompiledModules"
+          ]
+        }
+      ]
+    },
+    {
+      "tool": "xcodebuild",
+      "policy": "selected",
+      "medianOriginalBuildMs": 8419.987042,
+      "medianEditedBuildMs": 5532.1717499999995,
+      "medianUsedBytes": 101203968,
+      "medianOriginalBuildDeliveryMs": 34.82175,
+      "medianEditedBuildSyncMs": 133.993709,
+      "medianEditedBuildRestoreMs": 63.303792,
+      "medianOriginalBuildBytes": 81117184,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": [
+            "DerivedData/Build",
+            "DerivedData/CompilationCache.noindex"
+          ]
+        }
+      ]
+    },
+    {
+      "tool": "cargo",
+      "policy": "direct",
+      "medianOriginalBuildMs": 395.257333,
+      "medianEditedBuildMs": 361.008834,
+      "medianUsedBytes": 1150976,
+      "medianOriginalBuildDeliveryMs": 0.0,
+      "medianEditedBuildSyncMs": 0.0,
+      "medianEditedBuildRestoreMs": 0.0,
+      "medianOriginalBuildBytes": 585728,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": []
+        }
+      ]
+    },
+    {
+      "tool": "cargo",
+      "policy": "default",
+      "medianOriginalBuildMs": 612.72625,
+      "medianEditedBuildMs": 477.998792,
+      "medianUsedBytes": 1355776,
+      "medianOriginalBuildDeliveryMs": 16.700208,
+      "medianEditedBuildSyncMs": 120.776708,
+      "medianEditedBuildRestoreMs": 43.748125,
+      "medianOriginalBuildBytes": 679936,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": [
+            "target"
+          ]
+        }
+      ]
+    },
+    {
+      "tool": "cargo",
+      "policy": "entries",
+      "medianOriginalBuildMs": 622.937167,
+      "medianEditedBuildMs": 476.142958,
+      "medianUsedBytes": 1363968,
+      "medianOriginalBuildDeliveryMs": 16.252458,
+      "medianEditedBuildSyncMs": 111.408584,
+      "medianEditedBuildRestoreMs": 36.668125,
+      "medianOriginalBuildBytes": 688128,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": [
+            "target/.rustc_info.json",
+            "target/CACHEDIR.TAG",
+            "target/debug"
+          ]
+        }
+      ]
+    },
+    {
+      "tool": "swift",
+      "policy": "direct",
+      "medianOriginalBuildMs": 5308.840834,
+      "medianEditedBuildMs": 5078.787583,
+      "medianUsedBytes": 37330944,
+      "medianOriginalBuildDeliveryMs": 0.0,
+      "medianEditedBuildSyncMs": 0.0,
+      "medianEditedBuildRestoreMs": 0.0,
+      "medianOriginalBuildBytes": 19013632,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": []
+        }
+      ]
+    },
+    {
+      "tool": "swift",
+      "policy": "cold",
+      "medianOriginalBuildMs": 5435.553833,
+      "medianEditedBuildMs": 5270.1627499999995,
+      "medianUsedBytes": 37666816,
+      "medianOriginalBuildDeliveryMs": 0.001208,
+      "medianEditedBuildSyncMs": 67.05620900000001,
+      "medianEditedBuildRestoreMs": 0.00075,
+      "medianOriginalBuildBytes": 19181568,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": []
+        }
+      ]
+    },
+    {
+      "tool": "swift",
+      "policy": "products",
+      "medianOriginalBuildMs": 5405.355208999999,
+      "medianEditedBuildMs": 5154.926125,
+      "medianUsedBytes": 37728256,
+      "medianOriginalBuildDeliveryMs": 8.635957999999999,
+      "medianEditedBuildSyncMs": 101.520125,
+      "medianEditedBuildRestoreMs": 32.932624,
+      "medianOriginalBuildBytes": 19214336,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": [
+            ".build/out/Products",
+            ".build/out/CompilationCache.noindex"
+          ]
+        }
+      ]
+    },
+    {
+      "tool": "swift",
+      "policy": "out",
+      "medianOriginalBuildMs": 5281.649542,
+      "medianEditedBuildMs": 2577.0860410000005,
+      "medianUsedBytes": 21250048,
+      "medianOriginalBuildDeliveryMs": 43.768708,
+      "medianEditedBuildSyncMs": 142.733416,
+      "medianEditedBuildRestoreMs": 70.968042,
+      "medianOriginalBuildBytes": 19206144,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": [
+            ".build/out"
+          ]
+        }
+      ]
+    },
+    {
+      "tool": "typecheck",
+      "policy": "direct",
+      "medianOriginalBuildMs": 327.888083,
+      "medianEditedBuildMs": 312.657125,
+      "medianUsedBytes": 32768,
+      "medianOriginalBuildDeliveryMs": 0.0,
+      "medianEditedBuildSyncMs": 0.0,
+      "medianEditedBuildRestoreMs": 0.0,
+      "medianOriginalBuildBytes": 16384,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": [],
+          "compilerWork": {
+            "originalBuild": {
+              "instantiations": 28113,
+              "types": 44051
+            },
+            "editedBuild": {
+              "instantiations": 28113,
+              "types": 44051
+            }
+          },
+          "obsoleteOutput": false
+        }
+      ]
+    },
+    {
+      "tool": "typecheck",
+      "policy": "cold",
+      "medianOriginalBuildMs": 739.541459,
+      "medianEditedBuildMs": 737.45025,
+      "medianUsedBytes": 258048,
+      "medianOriginalBuildDeliveryMs": 1.705542,
+      "medianEditedBuildSyncMs": 77.86333300000001,
+      "medianEditedBuildRestoreMs": 0.000709,
+      "medianOriginalBuildBytes": 131072,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": [],
+          "compilerWork": {
+            "originalBuild": {
+              "instantiations": 28113,
+              "types": 44051
+            },
+            "editedBuild": {
+              "instantiations": 28113,
+              "types": 44051
+            }
+          },
+          "obsoleteOutput": false
+        }
+      ]
+    },
+    {
+      "tool": "typecheck",
+      "policy": "build-info",
+      "medianOriginalBuildMs": 767.439042,
+      "medianEditedBuildMs": 618.226083,
+      "medianUsedBytes": 249856,
+      "medianOriginalBuildDeliveryMs": 1.834166,
+      "medianEditedBuildSyncMs": 74.60320800000001,
+      "medianEditedBuildRestoreMs": 0.000875,
+      "medianOriginalBuildBytes": 126976,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": [
+            "dist/state.tsbuildinfo"
+          ],
+          "compilerWork": {
+            "originalBuild": {
+              "instantiations": 28113,
+              "types": 44051
+            },
+            "editedBuild": {
+              "instantiations": 1,
+              "types": 1018
+            }
+          },
+          "obsoleteOutput": false
+        }
+      ]
+    },
+    {
+      "tool": "emit",
+      "policy": "direct",
+      "medianOriginalBuildMs": 323.620458,
+      "medianEditedBuildMs": 325.54125,
+      "medianUsedBytes": 950272,
+      "medianOriginalBuildDeliveryMs": 0.0,
+      "medianEditedBuildSyncMs": 0.0,
+      "medianEditedBuildRestoreMs": 0.0,
+      "medianOriginalBuildBytes": 487424,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": [],
+          "compilerWork": {
+            "originalBuild": {
+              "instantiations": 28113,
+              "types": 44051
+            },
+            "editedBuild": {
+              "instantiations": 28113,
+              "types": 44051
+            }
+          },
+          "obsoleteOutput": false
+        }
+      ]
+    },
+    {
+      "tool": "emit",
+      "policy": "cold",
+      "medianOriginalBuildMs": 724.645042,
+      "medianEditedBuildMs": 716.7520830000001,
+      "medianUsedBytes": 1122304,
+      "medianOriginalBuildDeliveryMs": 0.001375,
+      "medianEditedBuildSyncMs": 80.310333,
+      "medianEditedBuildRestoreMs": 0.000709,
+      "medianOriginalBuildBytes": 561152,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": [],
+          "compilerWork": {
+            "originalBuild": {
+              "instantiations": 28113,
+              "types": 44051
+            },
+            "editedBuild": {
+              "instantiations": 28113,
+              "types": 44051
+            }
+          },
+          "obsoleteOutput": false
+        }
+      ]
+    },
+    {
+      "tool": "emit",
+      "policy": "outputs",
+      "medianOriginalBuildMs": 762.7505,
+      "medianEditedBuildMs": 664.9387919999999,
+      "medianUsedBytes": 823296,
+      "medianOriginalBuildDeliveryMs": 18.855208,
+      "medianEditedBuildSyncMs": 135.931792,
+      "medianEditedBuildRestoreMs": 45.835916000000005,
+      "medianOriginalBuildBytes": 614400,
+      "outcomes": [
+        {
+          "rounds": 3,
+          "restoredCaches": [
+            "dist"
+          ],
+          "compilerWork": {
+            "originalBuild": {
+              "instantiations": 28113,
+              "types": 44051
+            },
+            "editedBuild": {
+              "instantiations": 1,
+              "types": 1018
+            }
+          },
+          "obsoleteOutput": true
+        }
+      ]
+    }
+  ]
+}

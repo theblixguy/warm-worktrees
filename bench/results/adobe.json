@@ -1,0 +1,195 @@
+{
+  "upstream": "https://github.com/adobe/aepsdk-core-ios",
+  "revision": "66f2ca1c4fab38669e3909d0b8983acb42bb22a1",
+  "command": [
+    "xcodebuild",
+    "-derivedDataPath",
+    "DerivedData",
+    "-project",
+    "AEPCore.xcodeproj",
+    "-scheme",
+    "AEPServices",
+    "-configuration",
+    "Debug",
+    "-destination",
+    "generic/platform=iOS Simulator",
+    "IPHONEOS_DEPLOYMENT_TARGET=15.0",
+    "ARCHS=arm64",
+    "CODE_SIGNING_ALLOWED=NO",
+    "COMPILER_INDEX_STORE_ENABLE=NO",
+    "build"
+  ],
+  "xcodeSettings": [
+    "CLANG_MODULE_CACHE_PATH=$(BUILD_DIR)/../../ModuleCache.noindex",
+    "COMPILATION_CACHE_CAS_PATH=$(BUILD_DIR)/../../CompilationCache.noindex"
+  ],
+  "sharedCacheSettings": [
+    "COMPILATION_CACHE_ENABLE_CACHING=YES",
+    "COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES",
+    "COMPILATION_CACHE_CAS_PATH=$CASE/CAS"
+  ],
+  "edit": {
+    "file": "AEPServices/Sources/network/NetworkRequest.swift",
+    "find": "User-Agent",
+    "replace": "User-Agent-MARKER"
+  },
+  "verification": "Read the worktree marker from the simulator framework binary.",
+  "compilerCaches": "Each arm starts with fresh build directories and its own compiler module cache. OS file caches are not flushed.",
+  "warmBinary": {
+    "date": "2026-12-01",
+    "baseCommit": "c96f1e1429b6673d7bb721f1c018bb6fa75a1432",
+    "sha256": "0ccadb8aad8d3ddcdd6876de89765b6802fe8cbdaa1ffeef391154c187b87f26",
+    "profile": "release",
+    "optLevel": 3,
+    "rustc": "1.100.1",
+    "debugAssertions": false,
+    "rustSourceSha256": "41253127ef8b8bd6c7c9495d5617972e002f2c3c0f3b0fdb519966e4df3aa2be"
+  },
+  "toolchain": {
+    "macOS": "27.2.1",
+    "hardware": "Apple M3 Max",
+    "xcode": "27.2 (27B52)",
+    "swift": "6.4.2",
+    "node": "26.13.1"
+  },
+  "disk": "Change in free space on the dedicated APFS container after setup. We read APFSContainerFree from diskutil until three samples taken at 500 ms intervals agreed.",
+  "parallel": "First build in one worktree, then three different edits concurrently in three worktrees; repeat with another edit in each. Time covers the slowest build in each batch.",
+  "sequential": {
+    "roundsPerMethod": 2,
+    "statistic": "median",
+    "steps": {
+      "first": {
+        "direct": {
+          "elapsedMs": 7006.123146000004,
+          "cumulativeBytes": 78616576.0
+        },
+        "warm": {
+          "elapsedMs": 6798.625437499999,
+          "cumulativeBytes": 79661056.0
+        }
+      },
+      "unchanged": {
+        "direct": {
+          "elapsedMs": 1920.6345210000009,
+          "cumulativeBytes": 78600192.0
+        },
+        "warm": {
+          "elapsedMs": 1642.9572494999993,
+          "cumulativeBytes": 79728640.0
+        }
+      },
+      "edited": {
+        "direct": {
+          "elapsedMs": 2214.131729000007,
+          "cumulativeBytes": 78913536.0
+        },
+        "warm": {
+          "elapsedMs": 2549.008750000001,
+          "cumulativeBytes": 79853568.0
+        }
+      },
+      "switch": {
+        "direct": {
+          "elapsedMs": 7317.8349375,
+          "cumulativeBytes": 158130176.0
+        },
+        "warm": {
+          "elapsedMs": 2481.3198335000016,
+          "cumulativeBytes": 80236544.0
+        }
+      },
+      "fresh": {
+        "direct": {
+          "elapsedMs": 6568.367229000007,
+          "cumulativeBytes": 236597248.0
+        },
+        "warm": {
+          "elapsedMs": 6989.544020499998,
+          "cumulativeBytes": 157884416.0
+        }
+      },
+      "total": {
+        "direct": {
+          "elapsedMs": 25027.09156250002,
+          "cumulativeBytes": 236597248.0
+        },
+        "warm": {
+          "elapsedMs": 20461.455291,
+          "cumulativeBytes": 157884416.0
+        }
+      }
+    }
+  },
+  "concurrent": {
+    "roundsPerMethod": 2,
+    "statistic": "median",
+    "steps": {
+      "first": {
+        "direct": {
+          "elapsedMs": 6618.671124500002,
+          "cumulativeBytes": 78639104.0
+        },
+        "warm": {
+          "elapsedMs": 8618.935770499995,
+          "cumulativeBytes": 79417344.0
+        }
+      },
+      "parallel": {
+        "direct": {
+          "elapsedMs": 9371.495958000003,
+          "cumulativeBytes": 236118016.0
+        },
+        "warm": {
+          "elapsedMs": 8281.935333500005,
+          "cumulativeBytes": 236085248.0
+        }
+      },
+      "populated": {
+        "direct": {
+          "elapsedMs": 2720.212520500001,
+          "cumulativeBytes": 236613632.0
+        },
+        "warm": {
+          "elapsedMs": 2958.411603500008,
+          "cumulativeBytes": 236668928.0
+        }
+      }
+    }
+  },
+  "sharedCompilerCache": {
+    "roundsPerMethod": 2,
+    "statistic": "median",
+    "steps": {
+      "first": {
+        "direct": {
+          "elapsedMs": 6779.9054169999945,
+          "cumulativeBytes": 214403072.0
+        },
+        "warm": {
+          "elapsedMs": 6907.7288745000005,
+          "cumulativeBytes": 215580672.0
+        }
+      },
+      "parallel": {
+        "direct": {
+          "elapsedMs": 5117.4790415000025,
+          "cumulativeBytes": 402876416.0
+        },
+        "warm": {
+          "elapsedMs": 5191.433561999998,
+          "cumulativeBytes": 299913216.0
+        }
+      },
+      "populated": {
+        "direct": {
+          "elapsedMs": 3138.088041500003,
+          "cumulativeBytes": 414023680.0
+        },
+        "warm": {
+          "elapsedMs": 3390.8605419999985,
+          "cumulativeBytes": 311912448.0
+        }
+      }
+    }
+  }
+}

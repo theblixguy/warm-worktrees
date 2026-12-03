@@ -1,0 +1,27 @@
+{
+  "measuredOn": "2026-12-02",
+  "project": "VS Code",
+  "revision": "f37e18ef4e3ac13a1500ee8c7ef7c580aa032496",
+  "runsPerBinary": 3,
+  "binaries": {
+    "baseline": "977da278927627e9e521faca90a0222578030a9e13aa15e037a8bcfe3d79d2d9",
+    "candidate": "7bebe3f113b3972f916f07406f66604751d452a3026f56738c169ba7cdf15642"
+  },
+  "summaries": {
+    "baseline": {
+      "meanElapsedMs": 1732.7186803333334,
+      "meanSyncMs": 662.4487223333333,
+      "meanCommandMs": 853.55075,
+      "copied": 0,
+      "unchanged": 21926
+    },
+    "candidate": {
+      "meanElapsedMs": 1370.7208473333333,
+      "meanSyncMs": 497.781236,
+      "meanCommandMs": 691.440264,
+      "copied": 0,
+      "unchanged": 21926
+    }
+  },
+  "verifiedModuleSha256": "8c8109919a6f451e24673a05d54691980a62c07c688ef8cf9cc85e94e62308fc"
+}
