@@ -1,5 +1,5 @@
 use super::{
-    Plan, Profiles,
+    Config, Plan, Profiles,
     cache_snapshots::{CacheGroup, CacheScope},
     paths::{self, checked, metadata, overlaps},
 };
@@ -199,32 +199,17 @@ impl Plan<'_> {
     ///
     /// Returns an error if the source worktree cannot be inspected.
     pub fn approve<'a>(&mut self, outputs: impl Iterator<Item = Output<'a>>) -> Result<bool> {
-        let repo = self.repo;
-        let working = paths::source_paths(&repo.source, paths::SourceKind::All)?;
+        let source = &self.repo.source;
+        let working = paths::source_paths(source, paths::SourceKind::All)?;
         let mut group = Vec::new();
         for output in outputs {
-            let name = match output {
-                Output::File(p) | Output::Directory(p) => p,
-            };
-            let Ok(path) = checked(&repo.source, name) else {
+            let name = output.path();
+            let Ok(path) = checked(source, name) else {
                 return Ok(false);
             };
-            if self
-                .config
-                .include_ignored
-                .iter()
-                .chain(&self.config.retain)
-                .any(|other| overlaps(name, other))
-                || metadata(&path)?.is_some_and(|entry| match output {
-                    Output::File(_) => !entry.is_file(),
-                    Output::Directory(_) => !entry.is_dir(),
-                })
-                || (!self.config.reset_paths().any(|r| name.starts_with(r))
-                    && self
-                        .config
-                        .reset_paths()
-                        .chain(&working)
-                        .any(|other| overlaps(name, other)))
+            if self.config.overlaps_preserved_path(name)
+                || metadata(&path)?.is_some_and(|entry| !output.matches_kind(&entry))
+                || self.config.conflicts_with_worktree(name, &working)
             {
                 return Ok(false);
             }
@@ -320,5 +305,38 @@ impl Plan<'_> {
 
     pub(crate) fn restore_tool_cache(&self) -> Result<Vec<PathBuf>> {
         self.tool_cache.restore(self.repo, self.checkout)
+    }
+}
+
+impl<'a> Output<'a> {
+    fn path(self) -> &'a Path {
+        match self {
+            Self::File(path) | Self::Directory(path) => path,
+        }
+    }
+
+    fn matches_kind(self, entry: &std::fs::Metadata) -> bool {
+        match self {
+            Self::File(_) => entry.is_file(),
+            Self::Directory(_) => entry.is_dir(),
+        }
+    }
+}
+
+impl Config {
+    fn overlaps_preserved_path(&self, name: &Path) -> bool {
+        self.include_ignored
+            .iter()
+            .chain(&self.retain)
+            .any(|other| overlaps(name, other))
+    }
+
+    fn conflicts_with_worktree(&self, name: &Path, working: &[PathBuf]) -> bool {
+        if self.reset_paths().any(|root| name.starts_with(root)) {
+            return false;
+        }
+        self.reset_paths()
+            .chain(working)
+            .any(|other| overlaps(name, other))
     }
 }
