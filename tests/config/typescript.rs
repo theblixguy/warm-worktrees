@@ -222,6 +222,47 @@ fn a_fresh_type_check_uses_compatible_build_info_and_reports_new_errors() {
 }
 
 #[test]
+fn a_fresh_type_check_starts_cold_when_inspection_times_out() {
+    for (first, second) in [("timeout", "normal"), ("normal", "timeout")] {
+        let project = TypeScriptProject::new(&options());
+        let mut command = project.command_with_settings(&["--noEmit"]);
+        let check = |command: &mut Command, inspection: &str| {
+            let output = success(command.env("INSPECTION", inspection).output().unwrap());
+            assert!(output.contains("state/build.data"));
+            let report: Value =
+                serde_json::from_str(&project.sample.warm(&["explain", "--json"])).unwrap();
+            let reuse = &report["reuse"];
+            assert_eq!(reuse["restoredCaches"], json!([]));
+            if inspection == "timeout" {
+                assert!(
+                    reuse["compilerInspectionError"]
+                        .as_str()
+                        .unwrap()
+                        .contains("timed out")
+                );
+            } else {
+                assert!(reuse["compilerInspectionError"].is_null());
+            }
+        };
+        check(&mut command, first);
+        let checkout = project.checkout();
+        let repo = &project.sample.repo;
+        git(repo, &["worktree", "lock", checkout.to_str().unwrap()]);
+        check(&mut command, second);
+        assert_ne!(checkout, project.checkout());
+
+        fs::write(
+            repo.join("main.ts"),
+            "export const value: number = 'wrong';",
+        )
+        .unwrap();
+        let result = command.output().unwrap();
+        assert!(!result.status.success());
+        assert!(String::from_utf8_lossy(&result.stdout).contains("TS2322"));
+    }
+}
+
+#[test]
 fn inspection_stops_a_descendant_that_holds_compiler_stdout_open() {
     let sample = Sample::new(&[("tsconfig.json", "{}")]);
     let compiler = compiler_script(
