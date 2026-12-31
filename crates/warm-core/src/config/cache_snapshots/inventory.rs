@@ -7,14 +7,20 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use super::super::paths::{self, checked, metadata};
+use crate::config::Plan;
 use crate::filesystem;
 use crate::filesystem::cloning::{clone_entry, clone_tree, copy_directory_metadata};
+use crate::repo::path::RepositoryPath;
 use anyhow::{Context, Result, ensure};
 use sha2::{Digest, Sha256};
 
 use version::Version;
 
 type Versions = BTreeMap<PathBuf, Version>;
+
+/// Files present in an output directory before another command used the checkout.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct OutputFiles(Vec<(RepositoryPath, Version)>);
 
 /// The paths and metadata Warm compares with the last saved copy of a build cache.
 ///
@@ -186,6 +192,51 @@ impl CacheInventory {
         }
 
         write_index(&index, &old)
+    }
+}
+
+impl Plan<'_> {
+    /// Records regular files beneath approved output directories.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an unapproved path or an unreadable directory.
+    pub fn output_files(&self, directories: &[PathBuf]) -> Result<OutputFiles> {
+        let mut files = Vec::new();
+        for directory in paths::outermost(directories) {
+            self.require_output(&directory)?;
+            let root = checked(self.checkout, &directory)?;
+            if metadata(&root)?.is_some_and(|entry| entry.is_dir()) {
+                for (name, version) in CacheInventory::read(&root)?.versions {
+                    if matches!(version, Version::File(_)) {
+                        files.push((directory.join(name).try_into()?, version));
+                    }
+                }
+            }
+        }
+        Ok(OutputFiles(files))
+    }
+
+    /// Removes only recorded files that still have the same filesystem identity and version.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an unapproved directory, an unsafe path or a failed removal.
+    pub fn clear_unchanged(&self, directory: &Path, files: &OutputFiles) -> Result<()> {
+        self.require_output(directory)?;
+        for (name, version) in &files.0 {
+            if !name.as_ref().starts_with(directory) {
+                continue;
+            }
+            let path = name.resolve(self.checkout)?;
+            if let Some(entry) = metadata(&path)?
+                && entry.is_file()
+                && Version::from_metadata(&path, &entry)? == *version
+            {
+                fs::remove_file(path)?;
+            }
+        }
+        Ok(())
     }
 }
 

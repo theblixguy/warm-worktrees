@@ -1098,3 +1098,88 @@ fn incomplete_incremental_outputs_are_rebuilt_before_delivery() {
         }
     }
 }
+
+#[test]
+fn switching_back_to_a_project_clears_its_obsolete_source_maps() {
+    for (inspection, intervening) in [
+        ("normal", &[][..]),
+        ("timeout", &[][..]),
+        ("normal", &["-p", "other.json"]),
+        ("timeout", &["-p", "other.json"]),
+        ("normal", &["--outDir", "other"]),
+        ("timeout", &["--noEmit"]),
+    ] {
+        let other_project = intervening.contains(&"other.json") || intervening.contains(&"other");
+        let project = TypeScriptProject::new(&options());
+        let repo = &project.sample.repo;
+        fs::write(repo.join("warm.json5"), "{poolSize:1, outputs:['dist']}").unwrap();
+        fs::write(repo.join(".gitignore"), "dist/\nstate/\nother/\n").unwrap();
+        let other = json!({
+            "extends": "./tsconfig.json",
+            "compilerOptions": {"outDir":"other","tsBuildInfoFile":"state/other.info"}
+        });
+        fs::write(repo.join("other.json"), other.to_string()).unwrap();
+        let mut initial = project.command_with_settings(&["--sourceMap", "true"]);
+        if intervening.is_empty() {
+            initial.env("INSPECTION", inspection);
+        }
+        run(&mut initial);
+        let checkout = project.checkout();
+        assert!(repo.join("dist/main.js.map").exists());
+        if intervening.is_empty() {
+            project.sample.warm(&["run", "--", "true"]);
+        } else {
+            run(&mut project.command_with_settings(intervening));
+        }
+        if other_project {
+            assert!(checkout.join("other/main.js").exists());
+        }
+        let mut changed = project.command_with_settings(&["--sourceMap", "false"]);
+        run(changed.env("INSPECTION", inspection));
+        if inspection == "timeout" {
+            assert!(project.sample.warm(&["explain"]).contains("timed out"));
+        }
+        assert_eq!(checkout, project.checkout());
+        if other_project {
+            assert!(checkout.join("other/main.js").exists());
+        }
+        for root in [repo, &checkout] {
+            assert_clean_emit(&project, &root.join("dist"));
+        }
+    }
+}
+
+#[test]
+fn switching_back_to_a_project_preserves_files_written_by_another_command() {
+    let project = TypeScriptProject::new(&options());
+    let repo = &project.sample.repo;
+    fs::write(repo.join("warm.json5"), "{poolSize:1, outputs:['dist']}").unwrap();
+    fs::write(repo.join(".gitignore"), "dist/\nstate/\n").unwrap();
+    fs::write(repo.join("extra.ts"), "export const extra = 2;").unwrap();
+    project.compile(&["--sourceMap", "true"]);
+    let checkout = project.checkout();
+    assert!(checkout.join("dist/extra.js.map").is_file());
+    project.sample.warm(&[
+        "run",
+        "--",
+        "sh",
+        "-ec",
+        "echo asset > dist/asset.txt; echo replaced > dist/extra.js.map; rm dist/main.js",
+    ]);
+    project.sample.warm(&["run", "--", "true"]);
+    project.compile(&["--sourceMap", "false"]);
+    assert_eq!(project.checkout(), checkout);
+    for root in [repo, &checkout] {
+        let dist = root.join("dist");
+        assert!(dist.join("main.js").is_file());
+        assert!(!dist.join("main.js.map").exists());
+        assert_eq!(
+            fs::read_to_string(dist.join("asset.txt")).unwrap(),
+            "asset\n"
+        );
+        assert_eq!(
+            fs::read_to_string(dist.join("extra.js.map")).unwrap(),
+            "replaced\n"
+        );
+    }
+}

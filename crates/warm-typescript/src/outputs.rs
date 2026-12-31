@@ -2,7 +2,7 @@ use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use warm_core::config::{
-    Output, Plan,
+    Output, OutputFiles, Plan,
     paths::{self, checked, overlaps},
 };
 
@@ -74,6 +74,11 @@ impl Outputs {
         warm_core::config::hash_json(&versions).ok()
     }
 
+    pub(super) fn has_outputs(&self, checkout: &Path) -> bool {
+        self.paths()
+            .any(|name| checked(checkout, name).is_ok_and(|path| path.try_exists().unwrap_or(true)))
+    }
+
     pub(super) fn exists(&self, checkout: &Path) -> bool {
         self.has_build_info(checkout)
             && self.output_directories.iter().all(|name| {
@@ -99,7 +104,21 @@ impl Outputs {
         Ok(())
     }
 
-    pub(super) fn clear_shared(&self, plan: &Plan<'_>, current: &Self) -> Result<()> {
+    pub(super) fn shares_directory(&self, other: &Self) -> bool {
+        self.output_directories.iter().any(|old| {
+            other
+                .output_directories
+                .iter()
+                .any(|new| overlaps(old, new))
+        })
+    }
+
+    pub(super) fn clear_shared(
+        &self,
+        plan: &Plan<'_>,
+        current: &Self,
+        suspended: Option<&OutputFiles>,
+    ) -> Result<()> {
         if self.build_info == current.build_info {
             self.clear_build_info(plan)?;
         }
@@ -107,7 +126,11 @@ impl Outputs {
             for new in &current.output_directories {
                 if overlaps(old, new) {
                     let shared = if paths::within(old, new) { old } else { new };
-                    plan.clear(shared)?;
+                    if let Some(files) = suspended {
+                        plan.clear_unchanged(shared, files)?;
+                    } else {
+                        plan.clear(shared)?;
+                    }
                 }
             }
         }

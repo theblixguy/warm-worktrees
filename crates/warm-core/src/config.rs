@@ -8,6 +8,7 @@ mod profile;
 mod tool;
 #[cfg(test)]
 mod tool_tests;
+pub use cache_snapshots::inventory::OutputFiles;
 pub use tool::{Inspection, InspectionResult, Output, ToolState};
 pub(crate) use tool::{SavedTool, Tools};
 

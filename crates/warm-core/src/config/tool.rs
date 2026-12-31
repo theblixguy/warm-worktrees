@@ -294,7 +294,7 @@ impl Plan<'_> {
         Ok(())
     }
 
-    fn require_output(&self, name: &Path) -> Result<()> {
+    pub(super) fn require_output(&self, name: &Path) -> Result<()> {
         anyhow::ensure!(
             self.approved.contains(name),
             "Unapproved output path {}",

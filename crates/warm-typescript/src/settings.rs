@@ -18,7 +18,7 @@ struct ProjectSettings<'a> {
     references: Vec<IgnoredAny>,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct CompilerOptions {
     #[serde(default, deserialize_with = "present")]
@@ -39,7 +39,7 @@ pub(super) struct CompilerOptions {
     pub(super) ts_build_info_file: PathOption,
 }
 
-#[derive(Default, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Default, Deserialize, PartialEq, Eq)]
 #[serde(untagged)]
 pub(super) enum PathOption {
     #[default]

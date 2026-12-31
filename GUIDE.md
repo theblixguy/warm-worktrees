@@ -147,7 +147,9 @@ A wrapper can change where TypeScript writes files. If Warm can't verify the com
 
 If a wrapper writes files to a known output directory but moves the build info, TypeScript can skip files that Warm needs to recreate. In this case, Warm clears ignored files outside the configured caches in the build checkout before the next build.
 
-If you change command-line options, Warm clears stale files in output directories the two builds share. It keeps files in separate output directories.
+If you change command-line options, Warm clears stale files in output directories the two builds share. It keeps files in separate output directories. If you run another command between builds, Warm skips files that command added or changed when it clears stale outputs.
+
+If an output is missing or has changed in the build checkout, Warm discards the build info so TypeScript can recreate the outputs. It can still reuse the compiler settings.
 
 If TypeScript writes to `dist` and you want the compiled files back in your worktree, set `outputs: ["dist"]` in `warm.json5`. Copying the whole directory can bring back a `.js` file after you've deleted its `.ts` source, so leave `dist` out of `copyToNewCheckouts`.
 

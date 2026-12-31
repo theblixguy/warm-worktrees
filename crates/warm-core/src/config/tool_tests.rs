@@ -64,4 +64,22 @@ fn cleanup_is_atomic_on_rejection_and_rechecks_checkout_parents() {
     assert_eq!(fs::read(source.join("main.rs")).unwrap(), b"source");
     plan.clear(output).unwrap();
     assert!(!checkout.join(output).exists());
+
+    let subdir = Path::new("out/sub");
+    fs::create_dir_all(checkout.join(subdir)).unwrap();
+    fs::write(checkout.join("out/keep"), "keep").unwrap();
+    fs::write(checkout.join("out/sub/generated"), "old").unwrap();
+    assert!(
+        plan.approve([Output::Directory(output)].into_iter())
+            .unwrap()
+    );
+    let files = plan.output_files(&[output.into()]).unwrap();
+    assert!(plan.clear_unchanged(subdir, &files).is_err());
+    assert!(
+        plan.approve([Output::Directory(subdir)].into_iter())
+            .unwrap()
+    );
+    plan.clear_unchanged(subdir, &files).unwrap();
+    assert!(!checkout.join("out/sub/generated").exists());
+    assert_eq!(fs::read(checkout.join("out/keep")).unwrap(), b"keep");
 }
