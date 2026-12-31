@@ -209,7 +209,8 @@ pub(super) fn executable_names(
 /// Panics if the command is empty.
 pub(super) fn arguments(cmd: &[String]) -> &[String] {
     let args = &cmd[1..];
-    &args[..args.iter().position(|a| a == "--").unwrap_or(args.len())]
+    args.split_once(|arg| arg == "--")
+        .map_or(args, |(options, _)| options)
 }
 
 /// Reads the last occurrence of an option in separate or `name=value` form.

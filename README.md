@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/theblixguy/warm-worktrees/actions/workflows/test.yml?query=branch%3Amain"><img src="https://github.com/theblixguy/warm-worktrees/actions/workflows/test.yml/badge.svg?branch=main" alt="Test workflow status on main" /></a>
   <a href="https://crates.io/crates/warm-worktrees"><img src="https://img.shields.io/crates/v/warm-worktrees" alt="Warm version on crates.io" /></a>
-  <a href="Cargo.toml"><img src="https://img.shields.io/badge/Rust-1.100.1%2B-orange?logo=rust" alt="Minimum Rust version 1.100.1" /></a>
+  <a href="Cargo.toml"><img src="https://img.shields.io/badge/Rust-1.101.0%2B-orange?logo=rust" alt="Minimum Rust version 1.101.0" /></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
 </p>
 
@@ -42,7 +42,7 @@ You can also install the binary with [Cargo Binstall](https://github.com/cargo-b
 cargo binstall warm-worktrees
 ```
 
-To build from source, install the crate from [crates.io](https://crates.io/crates/warm-worktrees) with Rust 1.100.1 or later.
+To build from source, install the crate from [crates.io](https://crates.io/crates/warm-worktrees) with Rust 1.101.0 or later.
 
 ```sh
 cargo install --locked warm-worktrees

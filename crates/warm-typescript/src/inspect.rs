@@ -84,8 +84,9 @@ impl Installation {
 }
 
 fn runtime_report(output: &[u8]) -> Option<(&[u8], &[u8], &[u8])> {
-    let mut fields = output.splitn(3, |byte| *byte == 0);
-    Some((fields.next()?, fields.next()?, fields.next()?))
+    let (platform, rest) = output.split_once(|byte| *byte == 0)?;
+    let (runtime, settings) = rest.split_once(|byte| *byte == 0)?;
+    Some((platform, runtime, settings))
 }
 
 fn parse_settings(bytes: &[u8]) -> Result<Value> {

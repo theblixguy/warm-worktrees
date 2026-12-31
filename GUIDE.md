@@ -367,7 +367,7 @@ Warm uses the last matching manifest option before the tool's `--`. A short alia
 
 ## Development
 
-To build Warm, use Rust 1.100.1 or later and install the Xcode Command Line Tools if you're on macOS. If you use rustup, it installs rustfmt and Clippy for you.
+To build Warm, use Rust 1.101.0 or later and install the Xcode Command Line Tools if you're on macOS. If you use rustup, it installs rustfmt and Clippy for you.
 
 The integration tests use Swift 6 or later, Cargo, Git, npm, Clang and Expect. On Linux, install `getfacl` and `setfacl` and point `TMPDIR` at a writable directory on a filesystem that supports reflinks and POSIX access control lists (ACLs). For the TypeScript tests, put `tsc` from TypeScript 7.0.2 on your `PATH` or set `WARM_TEST_TSC` to its absolute path. CI installs the compiler in a temporary tools directory.
 

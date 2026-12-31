@@ -100,11 +100,9 @@ impl WorkingEntries {
         let file = if status == FileStatus::Untracked {
             entry
         } else {
-            let tab = entry
-                .iter()
-                .position(|b| *b == b'\t')
+            let (_, name) = entry
+                .split_once(|byte| *byte == b'\t')
                 .context("Missing Git index path")?;
-            let name = &entry[tab + 1..];
             // Git can omit a tracked file from a sparse checkout. Compare its indexed contents
             // with the base unless a file is actually present in the worktree.
             if status == FileStatus::SkipWorktree
