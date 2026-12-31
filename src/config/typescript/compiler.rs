@@ -174,6 +174,10 @@ fn release_file(release: &Release, root: &Path, package: &str, file: &str) -> Op
 
 fn checksum(path: &Path) -> Option<String> {
     let mut input = open_regular_file(path)?;
+    #[cfg(test)]
+    if path.ends_with("lib/tsc") {
+        super::tests::NATIVE_CHECKSUMS.update(|count| count + 1);
+    }
     let mut hash = digest_io::IoWrapper(Sha256::new());
     io::copy(&mut input, &mut hash).ok()?;
     Some(hex::encode(hash.0.finalize()))

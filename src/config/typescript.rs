@@ -3,6 +3,8 @@ mod inspect;
 mod outputs;
 mod project;
 mod settings;
+#[cfg(test)]
+mod tests;
 
 use super::{
     Compiler, Plan,

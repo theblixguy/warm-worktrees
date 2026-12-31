@@ -50,6 +50,14 @@ jobs:
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - run: cargo test --locked
 
+      - name: Check settings reuse with JavaScript compilers
+        run: |
+          for version in 5.9.3 6.0.3; do
+            prefix="$RUNNER_TEMP/typescript-$version"
+            npm install --ignore-scripts --prefix "$prefix" --no-package-lock "typescript@$version"
+            WARM_TEST_TSC="$prefix/node_modules/.bin/tsc" cargo test --locked --test config settings_reuse_requires_an_intact_compiler_release
+          done
+
       - run: cargo package --locked --target-dir "$RUNNER_TEMP/warm-package"
       - run: cargo install --locked --path . --root "$RUNNER_TEMP/warm-install"
       - run: '"$RUNNER_TEMP/warm-install/bin/warm" --version'

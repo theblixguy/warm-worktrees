@@ -128,6 +128,9 @@ impl Project {
     }
 
     fn config_files(&self, checkout: &Path) -> Option<ConfigFiles> {
+        #[cfg(test)]
+        super::tests::CONFIG_READS.update(|count| count + 1);
+
         let mut pending = vec![Visit::Read(self.path.clone())];
         let mut active = BTreeSet::new();
         let mut configs = BTreeMap::new();
