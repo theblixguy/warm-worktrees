@@ -36,8 +36,57 @@ impl TypeScriptProject {
     }
 
     fn command(&self) -> Command {
+        self.command_with(&self.compiler)
+    }
+
+    fn command_with(&self, compiler: &std::path::Path) -> Command {
         let mut command = self.sample.cmd();
-        command.args(["run", "--raw", "--"]).arg(&self.compiler);
+        command.args(["run", "--raw", "--"]).arg(compiler);
+        command
+    }
+
+    fn command_with_settings(&self, args: &[&str]) -> Command {
+        let file = self.settings_file(args, "settings.json");
+        let mut command = self.controlled_compiler();
+        command.args(args).env("SETTINGS", file);
+        command
+    }
+
+    fn settings_file(&self, args: &[&str], name: &str) -> PathBuf {
+        let settings = success(
+            Command::new(&self.compiler)
+                .current_dir(&self.sample.repo)
+                .args(args)
+                .arg("--showConfig")
+                .output()
+                .unwrap(),
+        );
+        let file = self.sample.root.path().join(name);
+        fs::write(&file, settings).unwrap();
+        file
+    }
+
+    fn controlled_compiler(&self) -> Command {
+        let compiler = compiler_script(
+            &self.sample,
+            r#"#!/bin/sh
+for arg do
+    if [ "$arg" = --showConfig ]; then
+        case "$INSPECTION" in
+            fail) exit 1 ;;
+            timeout) exec sleep 12 ;;
+        esac
+        if [ -n "$SETTINGS" ]; then exec cat "$SETTINGS"; fi
+    fi
+done
+exec "$REAL_TSC" "$@"
+"#,
+        );
+        let mut command = self.command_with(&compiler);
+        command
+            .env("REAL_TSC", &self.compiler)
+            .env_remove("SETTINGS")
+            .env_remove("INSPECTION");
         command
     }
 
@@ -80,13 +129,15 @@ fn type_check_reuses_the_project_specific_build_info_across_unrelated_edits() {
     fs::write(root.join("pkg/item.ts"), "export const item = 1").unwrap();
 
     let args = ["-p", "pkg/check.json"];
-    assert!(project.compile(&args).contains("settings/state/check.data"));
+    let mut command = project.command_with_settings(&args);
+    let mut compile = || success(command.output().unwrap());
+    assert!(compile().contains("settings/state/check.data"));
 
     fs::write(root.join("unrelated.ts"), "export const other = 2").unwrap();
-    assert!(!project.compile(&args).contains("TSFILE:"));
+    assert!(!compile().contains("TSFILE:"));
 
     fs::write(root.join("pkg/item.ts"), "export const item = 2").unwrap();
-    assert!(project.compile(&args).contains("settings/state/check.data"));
+    assert!(compile().contains("settings/state/check.data"));
     assert!(!root.join("settings/state/check.data").exists());
 }
 
@@ -143,19 +194,19 @@ fn a_fresh_type_check_uses_compatible_build_info_and_reports_new_errors() {
     opts["noEmit"] = json!(true);
 
     let project = TypeScriptProject::new(&opts);
-    assert!(project.compile(&[]).contains("TSFILE:"));
+    let mut command = project.command_with_settings(&[]);
+    assert!(success(command.output().unwrap()).contains("TSFILE:"));
 
     git(
         &project.sample.repo,
         &["worktree", "lock", project.checkout().to_str().unwrap()],
     );
 
-    assert!(!project.compile(&[]).contains("TSFILE:"));
-    assert!(
-        project
-            .sample
-            .warm(&["explain"])
-            .contains("state/build.data")
+    assert!(!success(command.output().unwrap()).contains("TSFILE:"));
+    let report: Value = serde_json::from_str(&project.sample.warm(&["explain", "--json"])).unwrap();
+    assert_eq!(
+        report["reuse"]["restoredCaches"],
+        json!(["state/build.data"])
     );
 
     project.sample.warm(&["pool", "prune", "--keep", "0"]);
@@ -165,26 +216,16 @@ fn a_fresh_type_check_uses_compatible_build_info_and_reports_new_errors() {
     )
     .unwrap();
 
-    let result: Output = project.command().output().unwrap();
+    let result: Output = command.output().unwrap();
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stdout).contains("TS2322"));
 }
 
 #[test]
 fn inspection_stops_a_descendant_that_holds_compiler_stdout_open() {
-    use std::os::unix::fs::PermissionsExt;
-
     let sample = Sample::new(&[("tsconfig.json", "{}")]);
-    let package = sample.root.path().join("typescript");
-    let compiler = package.join("bin/tsc");
-    fs::create_dir_all(compiler.parent().unwrap()).unwrap();
-    fs::write(
-        package.join("package.json"),
-        r#"{"name":"typescript","bin":{"tsc":"bin/tsc"}}"#,
-    )
-    .unwrap();
-    fs::write(
-        &compiler,
+    let compiler = compiler_script(
+        &sample,
         r#"#!/bin/sh
 if [ "$1" = --showConfig ]; then
     (sleep 12 && touch "$FINISHED") &
@@ -192,9 +233,7 @@ if [ "$1" = --showConfig ]; then
 fi
 echo compiled
 "#,
-    )
-    .unwrap();
-    fs::set_permissions(&compiler, fs::Permissions::from_mode(0o755)).unwrap();
+    );
 
     let finished = sample.root.path().join("finished");
     let result = sample
@@ -210,6 +249,22 @@ echo compiled
         !finished.exists(),
         "inspection waited for an unrelated descendant"
     );
+}
+
+fn compiler_script(sample: &Sample, script: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+
+    let package = sample.root.path().join("typescript");
+    let compiler = package.join("bin/tsc");
+    fs::create_dir_all(compiler.parent().unwrap()).unwrap();
+    fs::write(
+        package.join("package.json"),
+        r#"{"name":"typescript","bin":{"tsc":"bin/tsc"}}"#,
+    )
+    .unwrap();
+    fs::write(&compiler, script).unwrap();
+    fs::set_permissions(&compiler, fs::Permissions::from_mode(0o755)).unwrap();
+    compiler
 }
 
 fn options() -> Value {
