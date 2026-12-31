@@ -1,15 +1,11 @@
 //! Warm runs builds in reusable Git worktrees and returns requested outputs to the source worktree.
 
-mod build;
 mod cli;
-mod config;
-mod filesystem;
-mod mirror;
-mod pool;
-mod process;
-mod repo;
-
+mod command;
+#[cfg(test)]
+mod counts;
 use std::{env, fs, path::Path, process::ExitCode};
+use warm_core::{build, config, pool::LockedPool, process, repo};
 
 use anyhow::Result;
 use build::history;
@@ -18,6 +14,11 @@ use clap::error::{ContextKind, ContextValue, ErrorKind};
 use cli::{Action, Build, CacheCommand, Mode};
 use config::Config;
 use repo::Repo;
+
+static PROFILES: config::Profiles = config::Profiles::new(
+    include_str!("../profiles.json5"),
+    &[warm_typescript::COMPILER],
+);
 
 fn main() -> ExitCode {
     match run() {
@@ -73,11 +74,13 @@ fn run() -> Result<i32> {
 }
 
 fn execute(action: Action) -> Result<i32> {
+    let pool = || LockedPool::open(Repo::open(&PROFILES, Path::new("."))?);
     match action {
         Action::Commands(output) => cli::catalogue(output.format())?,
         Action::Run(args) => {
             let request = Build::try_from(args)?;
-            let mut repo = Repo::open(request.from.as_deref().unwrap_or(Path::new(".")))?;
+            let mut repo =
+                Repo::open(&PROFILES, request.from.as_deref().unwrap_or(Path::new(".")))?;
             return match request.mode {
                 Mode::InPlace => {
                     let env = Config::load(&repo)?.environment(&repo)?;
@@ -87,33 +90,23 @@ fn execute(action: Action) -> Result<i32> {
             };
         }
         Action::Review { base, paths } => {
-            repo::review::show(&Repo::open(Path::new("."))?, &base, &paths)?;
+            repo::review::show(&Repo::open(&PROFILES, Path::new("."))?, &base, &paths)?;
         }
-        Action::Explain(output) => with_locked_repository(|repo| {
-            history::show(repo, &history::View::Explain, output.format())
-        })?,
-        Action::History(output) => with_locked_repository(|repo| {
-            history::show(repo, &history::View::History, output.format())
-        })?,
-        Action::Cache(CacheCommand::Save) => with_locked_repository(|repo| {
-            pool::ensure_can_save_caches(repo)?;
-            Config::load(repo)?.save_caches(repo)
-        })?,
-        Action::CachePath => with_locked_repository(|repo| {
-            let cache = repo.state.join("cache");
+        Action::Explain(output) => {
+            history::show(&pool()?, &history::View::Explain, output.format())?;
+        }
+        Action::History(output) => {
+            history::show(&pool()?, &history::View::History, output.format())?;
+        }
+        Action::Cache(CacheCommand::Save) => pool()?.save_caches()?,
+        Action::CachePath => {
+            let pool = pool()?;
+            let cache = pool.cache_directory();
             fs::create_dir_all(&cache)?;
             println!("{}", cache.display());
-            Ok(())
-        })?,
-        Action::Checkout(cmd) => with_locked_repository(|repo| cmd.execute(repo))?,
-        Action::Pool(cmd) => with_locked_repository(|repo| cmd.execute(repo))?,
+        }
+        Action::Checkout(cmd) => cmd.execute(&pool()?)?,
+        Action::Pool(cmd) => cmd.execute(&pool()?)?,
     }
     Ok(0)
-}
-
-fn with_locked_repository(run: impl FnOnce(&Repo) -> Result<()>) -> Result<()> {
-    let repo = Repo::open(Path::new("."))?;
-    let _guard = pool::lock(&repo)?;
-    mirror::recover(&repo)?;
-    run(&repo)
 }

@@ -1,0 +1,67 @@
+use super::{Config, Output, Profiles};
+use crate::repo::{Repo, source_files::SourceFiles};
+use std::{fs, os::unix::fs::symlink, path::Path, process::Command};
+
+static EMPTY: Profiles = Profiles::new("[]", &[]);
+
+#[test]
+fn cleanup_is_atomic_on_rejection_and_rechecks_checkout_parents() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = temp.path().join("source");
+    let checkout = temp.path().join("checkout");
+    fs::create_dir(&source).unwrap();
+    fs::create_dir(&checkout).unwrap();
+    fs::write(source.join("main.rs"), "source").unwrap();
+    for args in [
+        &["init", "-q"][..],
+        &["add", "main.rs"],
+        &[
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "--no-gpg-sign",
+            "-qm",
+            "initial",
+        ],
+    ] {
+        assert!(
+            Command::new("git")
+                .args(args)
+                .current_dir(&source)
+                .status()
+                .unwrap()
+                .success()
+        );
+    }
+    let repo = Repo::open(&EMPTY, &source).unwrap();
+    let config = Config::load(&repo).unwrap();
+    let mut files = SourceFiles::new(&repo.source);
+    let mut plan = config
+        .plan(&checkout, &repo, &["true".into()], &mut files)
+        .unwrap();
+    let output = Path::new("out");
+    fs::write(checkout.join(output), "original").unwrap();
+    assert!(
+        !plan
+            .approve([Output::File(output), Output::File(Path::new("main.rs"))].into_iter())
+            .unwrap()
+    );
+    assert!(plan.clear(output).is_err());
+    assert!(plan.reset_output(output).is_err());
+    assert!(plan.retain_output(output).is_err());
+    assert!(plan.snapshot("sample", "key", vec![output.into()]).is_err());
+    assert_eq!(fs::read(checkout.join(output)).unwrap(), b"original");
+
+    let nested = Path::new("link/main.rs");
+    assert!(
+        plan.approve([Output::File(output), Output::File(nested)].into_iter())
+            .unwrap()
+    );
+    symlink(&source, checkout.join("link")).unwrap();
+    assert!(plan.clear(nested).is_err());
+    assert_eq!(fs::read(source.join("main.rs")).unwrap(), b"source");
+    plan.clear(output).unwrap();
+    assert!(!checkout.join(output).exists());
+}

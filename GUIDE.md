@@ -137,7 +137,7 @@ For Xcode scheme builds, Warm supplies a DerivedData path inside the checkout if
 
 For a direct call such as `warm run -- tsc -p packages/client`, Warm reads the project's compiler settings. If you're checking types incrementally, the compiler can reuse its build info after an edit. If the compiler also emits files to a dedicated directory, Warm clears those files and the build info together when inputs change or preparation runs again.
 
-Warm runs `tsc` on every build. If you list the inputs in `files` and use a [verified TypeScript release](src/config/typescript/releases.json), Warm can reuse the settings from a successful build in the same checkout. It verifies the compiler against checksums from the npm release. You can see whether Warm reused the settings in `warm explain`.
+Warm runs `tsc` on every build. If you list the inputs in `files` and use a [verified TypeScript release](crates/warm-typescript/src/releases.json), Warm can reuse the settings from a successful build in the same checkout. It verifies the compiler against checksums from the npm release. You can see whether Warm reused the settings in `warm explain`.
 
 Warm runs `tsc --showConfig` again if the command, compiler or inputs change, if preparation runs or if it can't verify the previous build. Warm checks the settings on every build if it can't verify the compiler. The same applies if you specify `include`, let TypeScript find the files or run Node.js through a wrapper.
 

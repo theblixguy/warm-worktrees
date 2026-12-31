@@ -1,7 +1,7 @@
-use crate::repo::relative_path;
 use anyhow::{Context, Result, ensure};
 use clap::Args;
 use std::{path::PathBuf, time::Duration};
+use warm_core::{Logging, Options, repo::relative_path};
 
 /// A parsed build invocation with its working directory and execution mode.
 #[derive(Debug)]
@@ -16,24 +16,6 @@ pub(crate) struct Build {
 pub(crate) enum Mode {
     InPlace,
     Managed(Options),
-}
-
-/// Controls whether Warm captures a log or connects the build directly to the terminal.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Logging {
-    Raw,
-    Capture,
-}
-
-/// Checkout selection, logging and output delivery settings for a managed build.
-#[derive(Debug)]
-pub(crate) struct Options {
-    pub(crate) pool_size: Option<u32>,
-    pub(crate) wait: Duration,
-    pub(crate) outputs: Vec<PathBuf>,
-    pub(crate) symbols: Vec<PathBuf>,
-    pub(crate) logging: Logging,
-    pub(crate) write_back: bool,
 }
 
 /// Command-line arguments for a managed or in-place build.

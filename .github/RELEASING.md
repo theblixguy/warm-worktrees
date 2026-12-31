@@ -20,9 +20,9 @@
 
 ## Add a TypeScript release
 
-Check that the npm release uses a compiler layout Warm recognises. If the launcher loads a new file, update the checks in `src/config/typescript/compiler.rs` and the checksum script before adding the release.
+Check that the npm release uses a compiler layout Warm recognises. If the launcher loads a new file, update the checks in `crates/warm-typescript/src/compiler.rs` and the checksum script before adding the release.
 
-To update `src/config/typescript/releases.json`, pass the official TypeScript archive to the script. For a native release, include the matching platform archives for macOS and Linux in the same command.
+To update `crates/warm-typescript/src/releases.json`, pass the official TypeScript archive to the script. For a native release, include the matching platform archives for macOS and Linux in the same command.
 
 ```sh
 node .github/typescript-checksums.mjs typescript-7.0.2.tgz typescript-darwin-*.tgz typescript-linux-*.tgz

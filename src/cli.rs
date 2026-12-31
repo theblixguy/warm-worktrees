@@ -1,11 +1,12 @@
 mod build;
 mod catalogue;
 
-pub(crate) use build::{Build, Logging, Mode, Options};
+pub(crate) use build::{Build, Mode};
 pub(crate) use catalogue::catalogue;
 use clap::{Args, Command, Subcommand};
 
-use crate::pool::{CheckoutCommand, PoolCommand};
+use crate::command::{CheckoutCommand, PoolCommand};
+use warm_core::Format;
 
 /// A Warm command and the arguments Clap validated for it.
 #[derive(Subcommand)]
@@ -53,13 +54,6 @@ pub(crate) enum Action {
 pub(crate) enum CacheCommand {
     #[command(about = "Save the caches listed in copyToNewCheckouts for use in other checkouts.")]
     Save,
-}
-
-/// The output format for commands that support both terminal text and JSON.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Format {
-    Text,
-    Json,
 }
 
 /// Selects how to display a report.
