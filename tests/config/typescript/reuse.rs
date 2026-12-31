@@ -296,6 +296,69 @@ exec "$REAL_NODE" "$@" --sourceMap "$maps"
 #[test]
 fn a_compiled_node_launcher_can_redirect_to_another_runtime() {
     let (mut build, first, _) = node_build();
+    install_node_launcher(&first);
+    let probe = first.with_extension("probe");
+    build
+        .command
+        .env("PROBE", &probe)
+        .env("MAPS", "true")
+        .env_remove("LAUNCHER");
+    assert!(build.run().contains("dist/main.js.map"));
+    build.command.env("MAPS", "false");
+    build.check_build_without_map();
+    assert!(
+        !probe.exists(),
+        "Warm started Node separately from TypeScript"
+    );
+
+    build
+        .command
+        .env("LAUNCHER", "redirect")
+        .env("MAPS", "true");
+    assert!(build.run().contains("dist/main.js.map"));
+    build.command.env("MAPS", "false");
+    build.check_build_without_map();
+    assert_eq!(build.inspection_error(), None);
+    assert!(!build.reused_settings());
+
+    build.command.env("LAUNCHER", "reject").env("MAPS", "true");
+    assert!(build.run().contains("dist/main.js.map"));
+    assert_eq!(build.inspection_error(), None);
+    build.command.env("LAUNCHER", "stall").env("MAPS", "false");
+    build.check_build_without_map();
+    assert!(build.inspection_error().unwrap().contains("timed out"));
+}
+
+#[test]
+fn inspection_retries_when_a_launcher_ignores_the_preload() {
+    let (mut build, first, _) = node_build();
+    install_node_launcher(&first);
+    build.command.env("LAUNCHER", "ignore").env("MAPS", "true");
+    assert!(build.run().contains("dist/main.js.map"));
+    build.command.env("MAPS", "false");
+    build.check_build_without_map();
+    assert_eq!(build.inspection_error(), None);
+}
+
+#[test]
+fn a_stalled_launcher_consumes_the_inspection_deadline() {
+    let (mut build, first, _) = node_build();
+    install_node_launcher(&first);
+    build.command.env("MAPS", "true").env_remove("LAUNCHER");
+    assert!(build.run().contains("dist/main.js.map"));
+    let marker = first.with_extension("inspected");
+    build
+        .command
+        .env("INSPECTED", &marker)
+        .env("MAPS", "false")
+        .env("LAUNCHER", "delay");
+    build.check_build_without_map();
+    assert!(!build.reused_settings());
+    assert!(build.inspection_error().unwrap().contains("timed out"));
+    assert_eq!(fs::read_to_string(marker).unwrap(), "once");
+}
+
+fn install_node_launcher(first: &Path) {
     let source = first.with_extension("rs");
     fs::write(
         &source,
@@ -304,10 +367,36 @@ use std::{env, os::unix::process::CommandExt, process::Command};
 
 fn main() {
     let mut node = Command::new(env::var_os("REAL_NODE").unwrap());
-    node.args(env::args_os().skip(1));
-    if env::args_os().any(|arg| std::path::Path::new(&arg).ends_with("tsc")) {
-        node.arg("--sourceMap").arg(env::var_os("MAPS").unwrap());
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    let Some(tsc) = args.iter().position(|arg| std::path::Path::new(arg).ends_with("tsc")) else {
+        std::fs::write(env::var_os("PROBE").unwrap(), "").unwrap();
+        panic!("{}", node.args(args).exec());
+    };
+    if args.iter().any(|arg| arg == "--showConfig") {
+        if let Some(path) = env::var_os("INSPECTED") {
+            if std::path::Path::new(&path).exists() {
+                std::fs::write(path, "twice").unwrap();
+                std::process::exit(73);
+            }
+            std::fs::write(path, "once").unwrap();
+        }
+        if env::var("LAUNCHER").as_deref() == Ok("delay") {
+            node.args(&args[..tsc])
+                .arg("--import=data:text/javascript,await new Promise(r=>setTimeout(r,12000))")
+                .args(&args[tsc..]);
+            panic!("{}", node.exec());
+        }
     }
+    if env::var_os("NODE_OPTIONS").is_some() {
+        match env::var("LAUNCHER").as_deref() {
+            Ok("redirect") => panic!("{}", node.args(&args).exec()),
+            Ok("reject") => std::process::exit(9),
+            Ok("stall") => std::thread::sleep(std::time::Duration::from_secs(12)),
+            Ok("ignore") => panic!("{}", node.env_remove("NODE_OPTIONS").args(&args).exec()),
+            _ => {}
+        }
+    }
+    node.args(args).arg("--sourceMap").arg(env::var_os("MAPS").unwrap());
     panic!("{}", node.exec());
 }
 "#,
@@ -317,14 +406,10 @@ fn main() {
         Command::new("rustc")
             .arg(&source)
             .arg("-o")
-            .arg(&first)
+            .arg(first)
             .output()
             .unwrap(),
     );
-    build.command.env("MAPS", "true");
-    assert!(build.run().contains("dist/main.js.map"));
-    build.command.env("MAPS", "false");
-    build.check_build_without_map();
 }
 
 #[test]
@@ -338,6 +423,28 @@ fn a_platform_wrapper_can_read_settings_outside_the_project() {
     let mut build = Build::new();
     let compiler = build.platform.join("lib/tsc");
     check_wrapper_settings(&mut build, &compiler, "REAL_TSC");
+}
+
+#[test]
+fn a_modified_entry_point_can_forward_to_the_original_node_runtime() {
+    let mut build = Build::new();
+    let package = build.modules.join("typescript");
+    write_executable(
+        &package.join("bin/tsc"),
+        r#"#!/bin/sh
+if [ -z "$NODE_OPTIONS" ]; then set -- "$@" --sourceMap "$MAPS"; fi
+exec node "$LAUNCHER" "$@"
+"#,
+    );
+    build
+        .command
+        .env("LAUNCHER", package.join("lib/tsc.js"))
+        .env("MAPS", "true");
+    assert!(build.run().contains("dist/main.js.map"));
+    build.command.env("MAPS", "false");
+    build.check_build_without_map();
+    assert_eq!(build.inspection_error(), None);
+    assert!(!build.reused_settings());
 }
 
 #[test]
@@ -581,28 +688,69 @@ fn a_pipe_in_an_unrelated_platform_package_cannot_block_the_build() {
 
 #[test]
 fn an_inspection_failure_requires_a_successful_retry_before_reuse() {
-    let mut build = Build::new();
-    let launcher = build.modules.join("typescript/lib/tsc.js");
-    let original = fs::read_to_string(&launcher).unwrap();
-    fs::write(&launcher, format!("{original}\nimport './failure.js';")).unwrap();
-    fs::write(
-        launcher.with_file_name("failure.js"),
-        "if (process.argv.includes('--showConfig')) process.exit(1);",
-    )
-    .unwrap();
-    assert!(build.run().contains("dist/main.js"));
-    assert!(
-        build
-            .project
-            .sample
-            .warm(&["explain"])
-            .contains("--showConfig failed")
-    );
-    fs::write(launcher, original).unwrap();
-    assert!(build.run().contains("dist/main.js"));
-    assert!(!build.reused_settings());
-    assert!(!build.run().contains("TSFILE:"));
-    assert!(build.reused_settings());
+    for failure in [
+        "process.exit(1)",
+        "await new Promise(resolve => setTimeout(resolve, 12000))",
+    ] {
+        let mut build = Build::new();
+        let launcher = build.modules.join("typescript/lib/tsc.js");
+        let original = fs::read_to_string(&launcher).unwrap();
+        fs::write(&launcher, format!("{original}\nimport './failure.js';")).unwrap();
+        fs::write(
+            launcher.with_file_name("failure.js"),
+            format!("if (process.argv.includes('--showConfig')) {failure};"),
+        )
+        .unwrap();
+        assert!(build.run().contains("dist/main.js"));
+        let error = build.inspection_error().unwrap();
+        if failure.starts_with("await") {
+            assert!(error.contains("timed out"), "{error}");
+        }
+        fs::write(launcher, original).unwrap();
+        assert!(build.run().contains("dist/main.js"));
+        assert!(!build.reused_settings());
+        assert!(!build.run().contains("TSFILE:"));
+        assert!(build.reused_settings());
+    }
+}
+
+#[test]
+fn the_compiler_can_use_the_full_four_mib_for_settings() {
+    let limit = 4 * 1024 * 1024;
+    for bytes in [limit, limit + 1] {
+        let mut build = Build::new();
+        build.project.sample.warm(&["run", "--", "true"]);
+        let checkout = build.project.checkout();
+        let base = checkout.join("base.json");
+        let mut config: Value = serde_json::from_slice(&fs::read(&base).unwrap()).unwrap();
+        config["compilerOptions"]["paths"] = json!({"unused": ["./x"]});
+        fs::write(&base, config.to_string()).unwrap();
+        let output = success(
+            Command::new(&build.project.compiler)
+                .arg("--showConfig")
+                .current_dir(&checkout)
+                .output()
+                .unwrap(),
+        );
+        config["compilerOptions"]["paths"]["unused"][0] =
+            json!(format!("./x{}", "x".repeat(bytes - output.len())));
+        fs::write(
+            build.project.sample.repo.join("base.json"),
+            config.to_string(),
+        )
+        .unwrap();
+        build.check_incremental_emit();
+        if bytes == limit {
+            assert_eq!(build.inspection_error(), None);
+            assert!(build.reused_settings());
+        } else {
+            assert_eq!(
+                build.inspection_error().as_deref(),
+                Some("Compiler settings too large")
+            );
+            assert!(!build.reused_settings());
+        }
+    }
 }
 
 #[test]

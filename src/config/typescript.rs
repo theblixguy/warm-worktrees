@@ -141,8 +141,8 @@ impl Plan<'_> {
             return self.use_compiler_settings(repo, lease, saved);
         }
 
-        let settings = compiler.inspect(&cwd, &self.command[1..], env);
-        let identity = compiler.identity;
+        let inspect::Inspection { settings, identity } =
+            compiler.inspect(&cwd, &self.command[1..], env);
         let settings = settings
             .inspect_err(|error| {
                 reuse.compiler_inspection_error = Some(format!("{error:#}"));
@@ -164,7 +164,7 @@ impl Plan<'_> {
         let verified = || {
             identity
                 .as_ref()
-                .filter(|id| known == Some(id.key.as_str()) || id.verified(&cwd, env))
+                .filter(|id| known == Some(id.key.as_str()) || id.matches_release())
         };
         let origin = if inspected {
             Origin::Verified
