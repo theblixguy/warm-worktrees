@@ -98,6 +98,7 @@ workspace = true
 [profile.release]
 lto = "thin"
 codegen-units = 1
+trim-paths = "object"
 
 [workspace.lints.rust]
 dead_code_pub_in_binary = "warn"
