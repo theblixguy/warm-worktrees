@@ -137,6 +137,14 @@ For Xcode scheme builds, Warm supplies a DerivedData path inside the checkout if
 
 For a direct call such as `warm run -- tsc -p packages/client`, Warm reads the project's compiler settings. If you're checking types incrementally, the compiler can reuse its build info after an edit. If the compiler also emits files to a dedicated directory, Warm clears those files and the build info together when inputs change or preparation runs again.
 
+If `tsc --showConfig` fails or times out, run `warm explain` and look for the error under `Compiler settings`. Warm can read the output paths from `tsconfig.json` and local JSON files you name in `extends`, such as `./base.json`. Command-line options take precedence. If you omit `tsBuildInfoFile`, Warm uses TypeScript's default path.
+
+A wrapper can change where TypeScript writes files. If Warm can't verify the compiler or resolve the settings after an inspection failure, it can clear outputs recorded for the same project. It leaves existing files alone if it has no matching record.
+
+If a wrapper writes files to a known output directory but moves the build info, TypeScript can skip files that Warm needs to recreate. In this case, Warm clears ignored files outside the configured caches in the build checkout before the next build.
+
+If you change command-line options, Warm clears stale files in output directories the two builds share. It keeps files in separate output directories.
+
 If TypeScript writes to `dist` and you want the compiled files back in your worktree, set `outputs: ["dist"]` in `warm.json5`. Copying the whole directory can bring back a `.js` file after you've deleted its `.ts` source, so leave `dist` out of `copyToNewCheckouts`.
 
 For project references, `tsc --build` or a wrapper such as `warm run -- npm run build`, declare the paths to keep in `warm.json5`. Give concurrent builds separate build info files if you configure those paths yourself.

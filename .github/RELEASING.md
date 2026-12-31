@@ -17,3 +17,13 @@
    ```
 
 4. Check the [release run in GitHub Actions](https://github.com/theblixguy/warm-worktrees/actions/workflows/release.yml). It tests Warm on macOS and Linux, uploads the binary archives and SHA-256 checksums to GitHub Releases, then publishes the crate to crates.io. For the latest stable release, it also updates the Homebrew formula. If that update fails, fix the error and rerun the failed job.
+
+## Add a TypeScript release
+
+Check that the npm release uses a compiler layout Warm recognises. If the launcher loads a new file, update the checks in `src/config/typescript/compiler.rs` and the checksum script before adding the release.
+
+To update `src/config/typescript/releases.json`, pass the official TypeScript archive to the script. For a native release, include the matching platform archives for macOS and Linux in the same command.
+
+```sh
+node .github/typescript-checksums.mjs typescript-7.0.2.tgz typescript-darwin-*.tgz typescript-linux-*.tgz
+```
