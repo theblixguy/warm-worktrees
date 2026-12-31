@@ -994,3 +994,34 @@ exec "$REAL_TSC" "$@" --outDir published --tsBuildInfoFile "$INFO" --sourceMap "
         );
     }
 }
+
+#[test]
+fn pool_listing_and_builds_validate_saved_compiler_state_before_reuse() {
+    let project = TypeScriptProject::new(&options());
+    run(project
+        .command_with_settings(&[])
+        .env("INSPECTION", "normal"));
+    let record = project
+        .sample
+        .repo
+        .join(".git/warm/build-1.last-build.json");
+    let valid = build_record(&project);
+    let product = project.checkout().join("dist/main.js");
+    let original = fs::read(&product).unwrap();
+    for (key, value) in [("buildInfo", "../main.ts"), ("optionsKey", "invalid")] {
+        let mut bad = valid.clone();
+        bad["typescript"]["state"][key] = json!(value);
+        fs::write(&record, bad.to_string()).unwrap();
+        for args in [&["pool", "list", "--json"][..], &["run", "--", "true"]] {
+            let result = project.sample.cmd().args(args).output().unwrap();
+            let error = String::from_utf8_lossy(&result.stderr);
+            assert!(
+                !result.status.success() && error.contains("build-1.last-build.json"),
+                "{error}"
+            );
+            assert_eq!(fs::read(&product).unwrap(), original);
+        }
+    }
+    fs::write(record, valid.to_string()).unwrap();
+    project.sample.warm(&["pool", "list", "--json"]);
+}
