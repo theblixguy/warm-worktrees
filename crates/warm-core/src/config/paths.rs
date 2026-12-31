@@ -1,3 +1,4 @@
+pub use super::cache_snapshots::inventory::fingerprint;
 pub use crate::filesystem::metadata;
 pub(super) use crate::filesystem::{read_json, remove, write_json};
 pub(super) use crate::mirror::version as file_version;

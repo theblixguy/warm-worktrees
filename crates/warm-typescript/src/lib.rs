@@ -34,6 +34,8 @@ struct CompilerInvocation {
     compiler_key: Option<String>,
     #[serde(default)]
     origin: Origin,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    output_key: Option<String>,
     state: Outputs,
 }
 
@@ -107,6 +109,9 @@ impl ToolState for TypeScript {
             if let Some(saved) =
                 previous.take_if(|saved| saved.can_reuse(&invocation, identity, checkout))
             {
+                if !saved.products_intact(checkout) {
+                    saved.state.clear_build_info(plan)?;
+                }
                 self.use_compiler_settings(plan, saved)?;
                 return Ok(InspectionResult::Reused);
             }
@@ -207,6 +212,7 @@ impl TypeScript {
             project: Some(path),
             config_key,
             compiler_key,
+            output_key: None,
             state,
             origin,
         };
@@ -284,6 +290,7 @@ impl CompilerInvocation {
             self.config_key
                 .iter()
                 .chain(&self.compiler_key)
+                .chain(&self.output_key)
                 .chain(std::iter::once(&self.state.options_key))
                 .all(|key| warm_core::mirror::is_sha256_digest(key)),
             "Invalid TypeScript options digest"
@@ -322,6 +329,8 @@ impl CompilerInvocation {
         if self.origin == Origin::CleanupOnly {
             self.state.retain_observed(checkout);
             self.state.paths().next()?;
+        } else if !self.state.no_emit {
+            self.output_key = self.state.fingerprint(checkout);
         }
         Some(self)
     }
@@ -334,6 +343,11 @@ impl CompilerInvocation {
         self.invocation == invocation
             && self.verified_key() == Some(identity.key.as_str())
             && self.state.exists(checkout)
+    }
+
+    fn products_intact(&self, checkout: &Path) -> bool {
+        self.state.no_emit
+            || self.output_key.is_some() && self.output_key == self.state.fingerprint(checkout)
     }
 
     fn verified_key(&self) -> Option<&str> {
@@ -363,7 +377,7 @@ impl CompilerInvocation {
         }
         if !self.state.no_emit && input.prepared {
             self.state.clear(plan)?;
-        } else if !compatible || !self.state.exists(checkout) {
+        } else if !compatible || !previous.is_some_and(|old| old.products_intact(checkout)) {
             self.state.clear_build_info(plan)?;
         }
         Ok(())

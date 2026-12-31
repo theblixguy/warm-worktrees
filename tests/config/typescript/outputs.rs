@@ -1054,3 +1054,47 @@ fn duplicate_compiler_fields_stop_listing_and_building_before_reuse() {
         }
     }
 }
+
+#[test]
+fn incomplete_incremental_outputs_are_rebuilt_before_delivery() {
+    for inspection in ["stock", "normal", "timeout"] {
+        let project = TypeScriptProject::new(&options());
+        let repo = &project.sample.repo;
+        let mut settings = options();
+        settings["sourceMap"] = json!(true);
+        settings["rootDir"] = json!(".");
+        fs::create_dir(repo.join("src")).unwrap();
+        fs::rename(repo.join("main.ts"), repo.join("src/main.ts")).unwrap();
+        fs::write(
+            repo.join("tsconfig.json"),
+            json!({"compilerOptions": settings,"files":["src/main.ts"]}).to_string(),
+        )
+        .unwrap();
+        fs::write(repo.join("warm.json5"), "{outputs:['dist']}").unwrap();
+        let mut command = if inspection == "stock" {
+            project.command()
+        } else {
+            project.command_with_settings(&[])
+        };
+        let product = Path::new("dist/src/main.js");
+        run(&mut command);
+        let checkout = project.checkout();
+        let expected = fs::read(repo.join(product)).unwrap();
+        assert!(!run(&mut command).contains("TSFILE:"));
+        fs::remove_file(checkout.join(product)).unwrap();
+        assert!(checkout.join(product.with_extension("js.map")).exists());
+        assert!(run(command.env("INSPECTION", inspection)).contains("dist/src/main.js"));
+        if inspection == "timeout" {
+            assert!(project.sample.warm(&["explain"]).contains("timed out"));
+        }
+        assert_eq!(project.checkout(), checkout);
+        if inspection == "stock" {
+            assert_eq!(fs::read(repo.join(product)).unwrap(), expected);
+            fs::write(checkout.join(product), vec![b'x'; expected.len()]).unwrap();
+            run(&mut command);
+        }
+        for root in [repo, &checkout] {
+            assert_eq!(fs::read(root.join(product)).unwrap(), expected);
+        }
+    }
+}

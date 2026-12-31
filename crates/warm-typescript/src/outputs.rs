@@ -63,6 +63,17 @@ impl Outputs {
         }
     }
 
+    pub(super) fn fingerprint(&self, checkout: &Path) -> Option<String> {
+        let versions = self
+            .paths()
+            .map(|name| {
+                let path = checked(checkout, name).ok()?;
+                paths::fingerprint(&path).ok()
+            })
+            .collect::<Option<Vec<_>>>()?;
+        warm_core::config::hash_json(&versions).ok()
+    }
+
     pub(super) fn exists(&self, checkout: &Path) -> bool {
         self.has_build_info(checkout)
             && self.output_directories.iter().all(|name| {

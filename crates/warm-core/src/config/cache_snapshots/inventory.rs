@@ -194,7 +194,7 @@ impl CacheInventory {
 /// # Errors
 ///
 /// Returns an error if Warm cannot inspect the cache or one of its entries.
-pub(super) fn fingerprint(root: &Path) -> Result<String> {
+pub fn fingerprint(root: &Path) -> Result<String> {
     scan_cache(root, |_, _| {})
 }
 

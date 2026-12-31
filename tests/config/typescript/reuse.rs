@@ -179,6 +179,13 @@ fn unchanged_builds_skip_inspection_but_run_the_compiler() {
     assert!(!output.contains("TSFILE:"));
     assert!(build.reused_settings());
 
+    let product = build.project.checkout().join("dist/main.js");
+    let expected = fs::read(&product).unwrap();
+    fs::remove_file(&product).unwrap();
+    assert!(build.run().contains("dist/main.js"));
+    assert_eq!(fs::read(&product).unwrap(), expected);
+    assert!(build.reused_settings());
+
     let repo = &build.project.sample.repo;
     fs::write(repo.join("main.ts"), "export const answer = 42;").unwrap();
     assert!(build.run().contains("dist/main.js"));
