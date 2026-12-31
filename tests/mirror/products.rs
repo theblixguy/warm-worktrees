@@ -1,8 +1,177 @@
 use super::project::{Project, success};
 use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
+use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+#[test]
+fn unchanged_directory_survives_publication_of_a_changed_sibling() {
+    let project = Project::new();
+    let outputs = ["--output", "products", "--output", "other"];
+    success(&project.build(
+        &outputs,
+        "mkdir -p products/sub; printf kept > products/sub/file; printf old > other",
+    ));
+    let directory = project.root.join("products");
+    let file = directory.join("sub/file");
+    let original = fs::metadata(&directory).unwrap();
+    let original_file = fs::metadata(&file).unwrap();
+    let accessed = std::time::SystemTime::now() + std::time::Duration::from_secs(3600);
+    fs::set_times(&file, fs::FileTimes::new().set_accessed(accessed)).unwrap();
+
+    success(&project.build(&outputs, "printf new > other"));
+    assert_eq!(fs::read(project.root.join("other")).unwrap(), b"new");
+    assert_eq!(fs::metadata(directory).unwrap().ino(), original.ino());
+    assert_eq!(fs::metadata(&file).unwrap().ino(), original_file.ino());
+    assert_eq!(fs::read(file).unwrap(), b"kept");
+}
+
+#[test]
+fn matching_output_timestamps_cannot_hide_changes_on_either_side() {
+    let project = Project::new();
+    let outputs = ["--output", "products"];
+    let checkout = PathBuf::from(success(
+        &project.build(&outputs, "mkdir products; printf one > products/file; pwd"),
+    ));
+    let file = project.root.join("products/file");
+    let generated = checkout.join("products/file");
+    for (path, bytes, expected) in [(&file, b"two", b"one"), (&generated, b"new", b"new")] {
+        let modified = fs::metadata(path).unwrap().modified().unwrap();
+        fs::write(path, bytes).unwrap();
+        fs::set_times(path, fs::FileTimes::new().set_modified(modified)).unwrap();
+        success(&project.build(&outputs, "true"));
+        assert_eq!(fs::read(&file).unwrap(), expected);
+    }
+}
+
+#[test]
+fn delivery_preserves_modification_times_and_breaks_external_hard_links() {
+    let project = Project::new();
+    let outputs = ["--output", "products"];
+    let checkout = PathBuf::from(success(
+        &project.build(&outputs, "mkdir products; printf one > products/file; pwd"),
+    ));
+    let file = project.root.join("products/file");
+    let generated = checkout.join("products/file");
+    let modified = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+    fs::set_times(&generated, fs::FileTimes::new().set_modified(modified)).unwrap();
+    success(&project.build(&outputs, "true"));
+    assert_eq!(fs::metadata(&file).unwrap().modified().unwrap(), modified);
+
+    let alias = project.temp.path().join("alias");
+    fs::hard_link(&file, &alias).unwrap();
+    success(&project.build(&outputs, "true"));
+    fs::write(alias, "changed").unwrap();
+    assert_eq!(fs::read(&file).unwrap(), b"one");
+}
+
+#[test]
+fn a_metadata_only_change_to_a_generated_file_is_delivered() {
+    let project = Project::new();
+    let outputs = ["--output", "products"];
+    let checkout = PathBuf::from(success(
+        &project.build(&outputs, "mkdir products; printf one > products/file; pwd"),
+    ));
+    let generated = checkout.join("products/file");
+    xattr::set(&generated, "user.warm.test", b"changed").unwrap();
+    success(&project.build(&outputs, "true"));
+    assert_eq!(
+        xattr::get(project.root.join("products/file"), "user.warm.test")
+            .unwrap()
+            .as_deref(),
+        Some(b"changed".as_slice())
+    );
+}
+
+#[test]
+fn an_unchanged_build_cannot_overwrite_a_concurrent_edit_or_publish_its_sibling() {
+    let project = Project::new();
+    let outputs = ["--output", "other", "--output", "products"];
+    success(&project.build(
+        &outputs,
+        "mkdir products; printf one > products/file; printf old > other",
+    ));
+    let result = project.build(
+        &outputs,
+        r#"printf two > "$1/products/file"; printf new > other"#,
+    );
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("Output changed during build"));
+    assert_eq!(
+        fs::read(project.root.join("products/file")).unwrap(),
+        b"two"
+    );
+    assert_eq!(fs::read(project.root.join("other")).unwrap(), b"old");
+}
+
+#[test]
+fn changing_a_skipped_directory_during_publication_rolls_back_its_sibling() {
+    for (edit, preserved, expected) in [
+        (
+            r#"printf two > "$TEST_SOURCE/products/file""#,
+            "products/file",
+            b"two",
+        ),
+        (
+            r#"mv "$TEST_SOURCE/products" "$TEST_SOURCE/saved""#,
+            "saved/file",
+            b"one",
+        ),
+    ] {
+        let project = Project::new();
+        let outputs = ["--output", "products", "--output", "other"];
+        success(&project.build(
+            &outputs,
+            "mkdir products; printf one > products/file; printf old > other",
+        ));
+        let action = format!(
+            r#"if [ "$(cat "$TEST_SOURCE/other")" = new ] && [ -d "$TEST_SOURCE/products" ]; then
+                {edit} || exit 1
+            fi"#
+        );
+        let result = project.during_source_revision_check(
+            &action,
+            &[
+                "run",
+                "--raw",
+                "--output",
+                "products",
+                "--output",
+                "other",
+                "--",
+                "sh",
+                "-ec",
+                "printf new > other",
+            ],
+        );
+        assert!(!result.status.success(), "{edit}");
+        assert!(
+            String::from_utf8_lossy(&result.stderr)
+                .contains("Output changed during build: products")
+        );
+        assert_eq!(fs::read(project.root.join("other")).unwrap(), b"old");
+        assert_eq!(fs::read(project.root.join(preserved)).unwrap(), expected);
+        assert!(!project.root.join(".git/warm/export.json").exists());
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn an_unchanged_setgid_directory_keeps_its_group_inheritance() {
+    let project = Project::new();
+    let outputs = ["--output", "products"];
+    success(&project.build(
+        &outputs,
+        "mkdir products; chmod g+s products; mkdir products/sub; printf one > products/sub/file",
+    ));
+    let sub = project.root.join("products/sub");
+    let original = fs::metadata(&sub).unwrap();
+    assert_ne!(original.mode() & 0o2000, 0);
+    success(&project.build(&outputs, "true"));
+    let current = fs::metadata(sub).unwrap();
+    assert_eq!(current.ino(), original.ino());
+    assert_eq!(current.mode(), original.mode());
+}
 
 #[test]
 fn concurrent_output_edit_survives_the_build() {

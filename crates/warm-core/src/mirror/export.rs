@@ -9,6 +9,7 @@ use super::{
     version,
     writeback::{WriteBack, source_changes},
 };
+use crate::filesystem::cloning::{clone_tree, matching_metadata};
 use crate::repo::{Repo, path::RepositoryPath};
 use anyhow::{Result, ensure};
 
@@ -16,7 +17,7 @@ use anyhow::{Result, ensure};
 #[derive(Debug)]
 pub(crate) struct CapturedOutput {
     pub(super) name: RepositoryPath,
-    before: PathVersion,
+    pub(super) before: PathVersion,
 }
 
 /// Controls whether changes the build made to its inputs can be returned to the source worktree.
@@ -24,6 +25,28 @@ pub(crate) struct CapturedOutput {
 pub(crate) enum SourceEdits {
     Publish,
     KeepInCheckout,
+}
+
+impl CapturedOutput {
+    fn verify_destination(&self, source: &Path) -> Result<PathBuf> {
+        let path = self.name.resolve(source)?;
+        ensure!(
+            version(&path)? == self.before,
+            "Output changed during build: {}",
+            self.name.as_ref().display()
+        );
+        Ok(path)
+    }
+
+    pub(super) fn verify_unchanged(&self, source: &Path, checkout: &Path) -> Result<()> {
+        let destination = self.verify_destination(source)?;
+        ensure!(
+            matching_metadata(&self.name.resolve(checkout)?, &destination)?,
+            "Output changed during build: {}",
+            self.name.as_ref().display()
+        );
+        Ok(())
+    }
 }
 
 /// Expands CLI output and symbol requests into the products to return to the worktree.
@@ -81,7 +104,7 @@ pub(crate) fn deliver(
         return Ok(None);
     }
 
-    let staging = Staging::prepare(repo, checkout, outputs)?;
+    let staging = Staging::prepare(repo, checkout, outputs, clone_tree)?;
     let _lock = crate::pool::lock(repo)?;
     recover(repo)?;
     verify_revision(&repo.source, &sync.commit)?;
@@ -89,22 +112,19 @@ pub(crate) fn deliver(
         ensure_outputs_untracked(&repo.source, outputs.iter().map(|output| &output.name))?;
 
         let mut products = Vec::with_capacity(outputs.len());
-        for CapturedOutput { name, before } in outputs {
-            let after = match staging.version(name) {
-                Some(v) => v.to_owned(),
-                None => version(&name.resolve(checkout)?)?,
+        let mut unchanged = Vec::new();
+        for output in outputs {
+            let CapturedOutput { name, before } = output;
+            let destination = output.verify_destination(&repo.source)?;
+            let Some(after) = staging.replacement(output, checkout, &destination)? else {
+                unchanged.push(output);
+                continue;
             };
             ensure!(
                 after != PathVersion::Absent,
                 "Build did not produce {}",
                 name.as_ref().display()
             );
-            ensure!(
-                version(&name.resolve(&repo.source)?)? == *before,
-                "Output changed during build: {}",
-                name.as_ref().display()
-            );
-
             products.push(Product {
                 name: name.clone(),
                 before: before.clone(),
@@ -112,14 +132,21 @@ pub(crate) fn deliver(
             });
         }
 
-        publish(
-            repo,
-            checkout,
-            &sync.commit,
-            Purpose::BuildOutputs,
-            products,
-            &staging,
-        )?;
+        if !unchanged.is_empty() {
+            verify_revision(&repo.source, &sync.commit)?;
+            ensure_outputs_untracked(&repo.source, outputs.iter().map(|output| &output.name))?;
+        }
+        if !products.is_empty() {
+            publish(
+                repo,
+                checkout,
+                &sync.commit,
+                Purpose::BuildOutputs,
+                products,
+                &staging,
+                &unchanged,
+            )?;
+        }
     }
 
     if source_edits == SourceEdits::KeepInCheckout {
@@ -137,6 +164,7 @@ pub(crate) fn deliver(
             Purpose::SourceEdits,
             products,
             &Staging::default(),
+            &[],
         )?;
     }
 

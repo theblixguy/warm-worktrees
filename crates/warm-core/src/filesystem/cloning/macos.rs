@@ -3,6 +3,7 @@ use std::fs::{self, File};
 use std::io;
 use std::os::fd::AsRawFd;
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use sha2::{Digest, Sha256};
@@ -82,6 +83,10 @@ pub(super) fn copy_directory_metadata(source: &File, destination: &File) -> io::
     };
 
     check_copy(result)
+}
+
+pub(super) fn clone_mode(source: &fs::Metadata) -> u32 {
+    source.permissions().mode() & !0o6000
 }
 
 /// macOS assigns provenance when a process creates a file.

@@ -6,7 +6,7 @@ mod platform;
 use rayon::iter::{ParallelBridge, ParallelIterator};
 use std::fs::{self, OpenOptions};
 use std::io;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
@@ -103,4 +103,39 @@ pub(crate) fn copy_directory_metadata(from: &Path, to: &Path) -> Result<()> {
             to.display()
         )
     })
+}
+
+// The journal omits modification times, ownership, link counts and set-ID bits on files.
+// Reading a file to verify it can change its access time.
+pub(crate) fn matching_metadata(from: &Path, to: &Path) -> io::Result<bool> {
+    let source = from.symlink_metadata()?;
+    let destination = to.symlink_metadata()?;
+    if source.mode() != destination.mode()
+        || source.mode() != platform::clone_mode(&source)
+        || source.uid() != destination.uid()
+        || source.uid() != rustix::process::geteuid().as_raw()
+        || source.gid() != destination.gid()
+        || source.dev() != destination.dev()
+        || source.ino() == destination.ino()
+        || source.modified()? != destination.modified()?
+    {
+        return Ok(false);
+    }
+    #[cfg(target_os = "linux")]
+    if xattr::list(to)?.any(|name| name == "security.capability") {
+        return Ok(false);
+    }
+    if source.is_file() {
+        return Ok(source.nlink() == 1 && destination.nlink() == 1);
+    }
+    if !source.is_dir() {
+        return Ok(false);
+    }
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        if !matching_metadata(&entry.path(), &to.join(entry.file_name()))? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }

@@ -8,27 +8,27 @@ use anyhow::{Context, Result};
 
 use super::{CapturedOutput, PathVersion, version};
 use crate::filesystem;
-use crate::filesystem::cloning::clone_tree;
+use crate::filesystem::cloning::{clone_tree, matching_metadata};
 use crate::repo::Repo;
 use crate::repo::path::RepositoryPath;
 
-/// Temporary copies of directory products ready for delivery under the repository lock.
 #[derive(Default)]
 pub(super) struct Staging {
     root: Option<PathBuf>,
-    entries: BTreeMap<RepositoryPath, (PathBuf, PathVersion)>,
+    entries: BTreeMap<RepositoryPath, Directory>,
+}
+
+enum Directory {
+    MatchesCapture,
+    Staged(PathBuf, PathVersion),
 }
 
 impl Staging {
-    /// Clones directory products before delivery and records their staged versions.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if a requested path cannot be inspected, cloned or fingerprinted.
     pub(super) fn prepare(
         repo: &Repo,
         checkout: &Path,
         products: &[CapturedOutput],
+        copy_directory: impl Fn(&Path, &Path) -> Result<()>,
     ) -> Result<Self> {
         let mut staging = Self::default();
         let mut attempt = None;
@@ -37,6 +37,13 @@ impl Staging {
             let name = &output.name;
             let from = name.resolve(checkout)?;
             if !filesystem::metadata(&from)?.is_some_and(|m| m.is_dir()) {
+                continue;
+            }
+            let expected = version(&from)?;
+            if expected == output.before {
+                staging
+                    .entries
+                    .insert(name.clone(), Directory::MatchesCapture);
                 continue;
             }
 
@@ -49,18 +56,33 @@ impl Staging {
                 attempt.insert(tempfile::TempDir::with_prefix_in("export-", root)?.keep())
             };
             let copy = dir.join(staging.entries.len().to_string());
-            clone_tree(&from, &copy)?;
+            copy_directory(&from, &copy)?;
 
-            let digest = version(&copy)?;
-            staging.entries.insert(name.clone(), (copy, digest));
+            staging
+                .entries
+                .insert(name.clone(), Directory::Staged(copy, expected));
         }
 
         Ok(staging)
     }
 
-    /// Returns the version captured for a staged directory product.
-    pub(super) fn version(&self, name: &RepositoryPath) -> Option<&PathVersion> {
-        self.entries.get(name).map(|(_, digest)| digest)
+    pub(super) fn replacement(
+        &self,
+        output: &CapturedOutput,
+        checkout: &Path,
+        destination: &Path,
+    ) -> Result<Option<PathVersion>> {
+        match self.entries.get(&output.name) {
+            Some(Directory::Staged(_, expected)) => Ok(Some(expected.clone())),
+            Some(Directory::MatchesCapture) => {
+                let from = output.name.resolve(checkout)?;
+                if matching_metadata(&from, destination)? {
+                    return Ok(None);
+                }
+                Ok(Some(output.before.clone()))
+            }
+            None => Ok(Some(version(&output.name.resolve(checkout)?)?)),
+        }
     }
 
     /// Installs a staged product at the temporary export path or clones it from the checkout.
@@ -69,7 +91,7 @@ impl Staging {
     ///
     /// Returns an error if the product cannot be moved or cloned into place.
     pub(super) fn stage(&self, name: &RepositoryPath, checkout: &Path, to: &Path) -> Result<()> {
-        let Some((from, _)) = self.entries.get(name) else {
+        let Some(Directory::Staged(from, _)) = self.entries.get(name) else {
             return clone_tree(&name.resolve(checkout)?, to);
         };
 

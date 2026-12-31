@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use super::files::{ensure_outputs_untracked, head, verify_revision};
 use super::staging::Staging;
-use super::{PathVersion, version};
+use super::{CapturedOutput, PathVersion, version};
 use crate::filesystem;
 use crate::repo::{CommitId, Repo, path::RepositoryPath, worktrees};
 
@@ -78,6 +78,7 @@ pub(super) fn publish(
     purpose: Purpose,
     products: Vec<Product>,
     staging: &Staging,
+    unchanged: &[&CapturedOutput],
 ) -> Result<()> {
     let mut tx = Transaction {
         id: TransactionId(Uuid::new_v4().to_string()),
@@ -116,6 +117,13 @@ pub(super) fn publish(
             ExportPaths::new(&tx, index, product)?.install(product)?;
         }
 
+        if !unchanged.is_empty() {
+            verify_revision(&tx.source, &tx.build_revision)?;
+            for output in unchanged {
+                output.verify_unchanged(&tx.source, checkout)?;
+            }
+            ensure_outputs_untracked(&tx.source, unchanged.iter().map(|output| &output.name))?;
+        }
         verify_revision(&tx.source, &tx.build_revision)?;
         tx.committed = true;
         filesystem::write_json(&journal, &tx)

@@ -58,7 +58,7 @@ impl BlockedExport {
         lock.lock().expect("take repository lock");
         blocked.lock = Some(lock);
         fs::write(blocked.project.temp.path().join("finish"), "").expect("release build command");
-        wait(|| staged(&blocked.staging));
+        wait(|| staged_value(&blocked.staging).is_some());
         blocked
     }
 
@@ -117,12 +117,29 @@ fn source_edit_after_staging_survives_directory_publication() {
     assert!(!export.staging.exists());
 }
 
-fn staged(staging: &Path) -> bool {
-    fs::read_dir(staging).is_ok_and(|entries| {
-        entries
-            .filter_map(Result::ok)
-            .any(|entry| fs::read(entry.path().join("0/value")).is_ok_and(|v| v == b"built"))
-    })
+#[test]
+fn corrupt_staged_output_cannot_replace_the_previous_product() {
+    let mut export = BlockedExport::new();
+    let staged = staged_value(&export.staging).expect("locate staged product");
+    let modified = fs::metadata(&staged).unwrap().modified().unwrap();
+    fs::write(&staged, b"wrong").unwrap();
+    fs::set_times(&staged, fs::FileTimes::new().set_modified(modified)).unwrap();
+    export.lock.take();
+
+    let stderr = std::io::read_to_string(export.child.stderr.take().unwrap()).unwrap();
+    assert!(!export.child.wait().unwrap().success());
+    assert!(stderr.contains("changed while exporting: out"), "{stderr}");
+    assert_eq!(fs::read(&export.output).unwrap(), b"previous");
+    assert!(!export.staging.exists());
+    assert!(!export.project.root.join(".git/warm/export.json").exists());
+}
+
+fn staged_value(staging: &Path) -> Option<PathBuf> {
+    fs::read_dir(staging)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path().join("0/value"))
+        .find(|path| fs::read(path).is_ok_and(|value| value == b"built"))
 }
 
 #[track_caller]
