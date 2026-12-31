@@ -1006,6 +1006,7 @@ fn pool_listing_and_builds_validate_saved_compiler_state_before_reuse() {
         .repo
         .join(".git/warm/build-1.last-build.json");
     let valid = build_record(&project);
+    assert_eq!(valid["typescript"]["origin"], "verified");
     let product = project.checkout().join("dist/main.js");
     let original = fs::read(&product).unwrap();
     for (key, value) in [("buildInfo", "../main.ts"), ("optionsKey", "invalid")] {
