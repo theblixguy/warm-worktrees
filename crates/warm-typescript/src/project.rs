@@ -112,7 +112,7 @@ impl Project {
     }
 
     pub(super) fn outputs(
-        &self,
+        self,
         checkout: &Path,
         settings: Option<serde_json::Value>,
         identity: Option<&Identity>,
@@ -180,15 +180,14 @@ impl Project {
         })
     }
 
-    fn declared_layout(&self, checkout: &Path, configs: &ConfigFiles) -> Option<Outputs> {
-        let mut options = self.overrides.clone();
+    fn declared_layout(mut self, checkout: &Path, configs: &ConfigFiles) -> Option<Outputs> {
         let mut inputs = Vec::new();
         for (config, file) in &configs.files {
             if file.references.is_some() {
                 return None;
             }
             let root = config.parent()?;
-            options.inherit(root, &file.compiler_options)?;
+            self.overrides.inherit(root, &file.compiler_options)?;
             for path in &file.files {
                 inputs.push(joined(root, &compiler_path(path)?));
             }
@@ -197,7 +196,7 @@ impl Project {
         settings::layout(
             checkout,
             &self.path,
-            &options,
+            &self.overrides,
             inputs,
             configs.contents_key.clone(),
         )

@@ -48,7 +48,7 @@ fn cleanup_is_atomic_on_rejection_and_rechecks_checkout_parents() {
             .approve([Output::File(output), Output::File(Path::new("main.rs"))].into_iter())
             .unwrap()
     );
-    assert!(plan.clear(output).is_err());
+    assert!(plan.clear_file(output).is_err());
     assert!(plan.reset_output(output).is_err());
     assert!(plan.retain_output(output).is_err());
     assert!(plan.snapshot("sample", "key", vec![output.into()]).is_err());
@@ -60,26 +60,35 @@ fn cleanup_is_atomic_on_rejection_and_rechecks_checkout_parents() {
             .unwrap()
     );
     symlink(&source, checkout.join("link")).unwrap();
-    assert!(plan.clear(nested).is_err());
+    assert!(plan.clear_file(nested).is_err());
     assert_eq!(fs::read(source.join("main.rs")).unwrap(), b"source");
-    plan.clear(output).unwrap();
+    plan.clear_file(output).unwrap();
     assert!(!checkout.join(output).exists());
 
     let subdir = Path::new("out/sub");
     fs::create_dir_all(checkout.join(subdir)).unwrap();
     fs::write(checkout.join("out/keep"), "keep").unwrap();
-    fs::write(checkout.join("out/sub/generated"), "old").unwrap();
+    plan.compiler = Some(&super::Compiler {
+        name: "sample",
+        launcher: None,
+        load: |_| anyhow::bail!("No saved state"),
+    });
     assert!(
         plan.approve([Output::Directory(output)].into_iter())
             .unwrap()
     );
-    let files = plan.output_files(&[output.into()]).unwrap();
-    assert!(plan.clear_unchanged(subdir, &files).is_err());
+    plan.track_outputs(&[output.into()]).unwrap();
+    fs::write(checkout.join("out/sub/generated"), "old").unwrap();
+    fs::create_dir_all(&repo.state).unwrap();
+    let id = String::from("build-1").try_into().unwrap();
+    plan.save_outputs(&id).unwrap();
+    assert!(plan.clear_unchanged(subdir).is_err());
     assert!(
         plan.approve([Output::Directory(subdir)].into_iter())
             .unwrap()
     );
-    plan.clear_unchanged(subdir, &files).unwrap();
+    plan.clear_unchanged(subdir).unwrap();
     assert!(!checkout.join("out/sub/generated").exists());
+    assert!(checkout.join(subdir).is_dir());
     assert_eq!(fs::read(checkout.join("out/keep")).unwrap(), b"keep");
 }

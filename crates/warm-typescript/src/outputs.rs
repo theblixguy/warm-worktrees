@@ -1,10 +1,7 @@
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use warm_core::config::{
-    Output, OutputFiles, Plan,
-    paths::{self, checked, overlaps},
-};
+use warm_core::config::{Output, Plan, paths::checked};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -34,20 +31,6 @@ impl Outputs {
                 .chain(self.build_info.iter().map(|p| Output::File(p))),
         )
     }
-    pub(super) fn vacant(&self, checkout: &Path) -> bool {
-        self.paths().all(|name| {
-            let Ok(path) = checked(checkout, name) else {
-                return false;
-            };
-            match paths::metadata(&path) {
-                Ok(None) => true,
-                Ok(Some(entry)) if entry.is_dir() && Some(name) != self.build_info.as_ref() => {
-                    std::fs::read_dir(path).is_ok_and(|mut files| files.next().is_none())
-                }
-                _ => false,
-            }
-        })
-    }
 
     pub(super) fn retain_observed(&mut self, checkout: &Path) {
         self.output_directories.retain(|dir| {
@@ -63,20 +46,12 @@ impl Outputs {
         }
     }
 
-    pub(super) fn fingerprint(&self, checkout: &Path) -> Option<String> {
-        let versions = self
-            .paths()
-            .map(|name| {
-                let path = checked(checkout, name).ok()?;
-                paths::fingerprint(&path).ok()
-            })
-            .collect::<Option<Vec<_>>>()?;
-        warm_core::config::hash_json(&versions).ok()
-    }
-
-    pub(super) fn has_outputs(&self, checkout: &Path) -> bool {
-        self.paths()
-            .any(|name| checked(checkout, name).is_ok_and(|path| path.try_exists().unwrap_or(true)))
+    pub(super) fn build_info_key(&self, checkout: &Path) -> Option<String> {
+        let path = checked(checkout, self.build_info.as_ref()?).ok()?;
+        if !path.symlink_metadata().ok()?.is_file() {
+            return None;
+        }
+        warm_core::config::hash_json(&warm_core::mirror::file_identity(&path).ok()?).ok()
     }
 
     pub(super) fn exists(&self, checkout: &Path) -> bool {
@@ -99,46 +74,22 @@ impl Outputs {
 
     pub(super) fn clear_build_info(&self, plan: &Plan<'_>) -> Result<()> {
         if let Some(name) = &self.build_info {
-            plan.clear(name)?;
+            plan.clear_file(name)?;
         }
         Ok(())
     }
 
-    pub(super) fn shares_directory(&self, other: &Self) -> bool {
-        self.output_directories.iter().any(|old| {
-            other
-                .output_directories
-                .iter()
-                .any(|new| overlaps(old, new))
-        })
-    }
-
-    pub(super) fn clear_shared(
-        &self,
-        plan: &Plan<'_>,
-        current: &Self,
-        suspended: Option<&OutputFiles>,
-    ) -> Result<()> {
-        if self.build_info == current.build_info {
-            self.clear_build_info(plan)?;
+    pub(super) fn clear_products(&self, plan: &Plan<'_>) -> Result<bool> {
+        let mut recorded = false;
+        for directory in &self.output_directories {
+            recorded |= plan.clear_unchanged(directory)?;
         }
-        for old in &self.output_directories {
-            for new in &current.output_directories {
-                if overlaps(old, new) {
-                    let shared = if paths::within(old, new) { old } else { new };
-                    if let Some(files) = suspended {
-                        plan.clear_unchanged(shared, files)?;
-                    } else {
-                        plan.clear(shared)?;
-                    }
-                }
-            }
-        }
-        Ok(())
+        Ok(recorded)
     }
 
     pub(super) fn clear(&self, plan: &Plan<'_>) -> Result<()> {
-        plan.clear_obsolete(&self.paths().cloned().collect::<Vec<_>>())
+        self.clear_products(plan)?;
+        self.clear_build_info(plan)
     }
 
     pub(super) fn apply(&self, plan: &mut Plan<'_>) -> Result<()> {

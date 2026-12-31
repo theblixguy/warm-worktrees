@@ -4,7 +4,7 @@ use super::{
     paths::{self, checked, metadata, overlaps},
 };
 use crate::mirror::CheckoutSync;
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde_json::value::RawValue;
 use std::{
     collections::BTreeMap,
@@ -92,6 +92,10 @@ impl Profiles {
 }
 
 impl Tools {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     pub(crate) fn resume(&mut self, plan: &mut Plan<'_>) -> Result<()> {
         for tool in self.0.values_mut() {
             tool.resume(plan)?;
@@ -219,31 +223,16 @@ impl Plan<'_> {
         Ok(true)
     }
 
-    /// Removes an approved output from the leased checkout.
+    /// Removes an approved regular file from the leased checkout.
     ///
     /// # Errors
     ///
     /// Returns an error for an unapproved path, unsafe parent or failed removal.
-    pub fn clear(&self, name: &Path) -> Result<()> {
+    pub fn clear_file(&self, name: &Path) -> Result<()> {
         self.require_output(name)?;
-        paths::remove(&checked(self.checkout, name)?)
-    }
-
-    /// Clears an obsolete output group. A file in place of a parent means
-    /// the old output is gone.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error for unapproved paths or failed removals.
-    pub fn clear_obsolete(&self, names: &[PathBuf]) -> Result<()> {
-        for name in paths::outermost(names) {
-            self.require_output(&name)?;
-            let result = match checked(self.checkout, &name) {
-                Ok(path) => paths::remove(&path),
-                Err(error) if crate::filesystem::is_not_a_directory(&error) => continue,
-                Err(error) => Err(error),
-            };
-            result.with_context(|| format!("Clearing output {}", name.display()))?;
+        let path = checked(self.checkout, name)?;
+        if metadata(&path)?.is_some_and(|entry| entry.is_file()) {
+            std::fs::remove_file(path)?;
         }
         Ok(())
     }

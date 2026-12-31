@@ -3,7 +3,7 @@
 //! A snapshot is a saved copy of a cache file or directory. Warm can restore a snapshot
 //! from an earlier build or clone a cache directly from the source worktree.
 
-pub(super) mod inventory;
+mod inventory;
 mod publish;
 mod restore;
 mod retire;
