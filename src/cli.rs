@@ -82,3 +82,20 @@ pub(crate) fn program() -> Command {
             .disable_help_subcommand(true),
     )
 }
+
+#[test]
+fn run_preserves_fractional_wait_times() {
+    use clap::FromArgMatches;
+    use std::time::Duration;
+
+    let mut matches = program()
+        .try_get_matches_from(["warm", "run", "--wait", "0.12", "--", "true"])
+        .unwrap();
+    let Action::Run(args) = Action::from_arg_matches_mut(&mut matches).unwrap() else {
+        panic!("expected a run command");
+    };
+    let Mode::Managed(options) = Build::try_from(args).unwrap().mode else {
+        panic!("expected a managed build");
+    };
+    assert_eq!(options.wait, Duration::from_millis(120));
+}

@@ -173,3 +173,55 @@ fn default_home() -> Result<PathBuf> {
     let home = env::var_os("HOME").context("Missing home directory")?;
     Ok(PathBuf::from(home).join(directory))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Job, Machine};
+    use crate::filesystem::write_json;
+    use std::fs;
+
+    #[test]
+    fn admission_rechecks_the_limit_and_counts_permits_above_it() {
+        let home = tempfile::tempdir().unwrap();
+        let machine = Machine {
+            home: home.path().to_owned(),
+        };
+        let set_limit = |limit: u32| {
+            let settings = home.path().join("settings.json5");
+            fs::write(settings, format!("{{maxConcurrent: {limit}}}")).unwrap();
+        };
+        let job = Job {
+            pid: std::process::id(),
+            source: home.path().to_owned(),
+            command: vec!["build".into()],
+            group: None,
+        };
+        let admit = || {
+            machine
+                .try_admit(|permit, path| {
+                    write_json(&path, &job)?;
+                    Ok(permit)
+                })
+                .unwrap()
+        };
+
+        set_limit(3);
+        let first = admit().expect("first build");
+        let second = admit().expect("second build");
+        let third = admit().expect("third build");
+        assert!(admit().is_none(), "all three permits are in use");
+
+        set_limit(1);
+        drop(first);
+        assert!(admit().is_none(), "two builds exceed the new limit");
+        drop(second);
+        assert!(admit().is_none(), "one build fills the new limit");
+
+        set_limit(2);
+        assert!(admit().is_some(), "the higher limit allows another build");
+
+        set_limit(1);
+        drop(third);
+        assert!(admit().is_some(), "the last build released its permit");
+    }
+}
