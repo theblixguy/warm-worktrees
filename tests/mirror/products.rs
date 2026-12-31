@@ -124,35 +124,67 @@ fn changing_a_skipped_directory_during_publication_rolls_back_its_sibling() {
             &outputs,
             "mkdir products; printf one > products/file; printf old > other",
         ));
-        let action = format!(
-            r#"if [ "$(cat "$TEST_SOURCE/other")" = new ] && [ -d "$TEST_SOURCE/products" ]; then
-                {edit} || exit 1
-            fi"#
-        );
-        let result = project.during_source_revision_check(
-            &action,
-            &[
-                "run",
-                "--raw",
-                "--output",
-                "products",
-                "--output",
-                "other",
-                "--",
-                "sh",
-                "-ec",
-                "printf new > other",
-            ],
-        );
-        assert!(!result.status.success(), "{edit}");
-        assert!(
-            String::from_utf8_lossy(&result.stderr)
-                .contains("Output changed during build: products")
-        );
-        assert_eq!(fs::read(project.root.join("other")).unwrap(), b"old");
+        assert_sibling_rollback(&project, edit);
         assert_eq!(fs::read(project.root.join(preserved)).unwrap(), expected);
-        assert!(!project.root.join(".git/warm/export.json").exists());
     }
+}
+
+#[test]
+fn a_late_hard_link_in_a_large_directory_rolls_back_the_changed_sibling() {
+    let project = Project::new();
+    let outputs = ["--output", "products", "--output", "other"];
+    let checkout = PathBuf::from(success(
+        &project.build(&outputs, "mkdir -p products/sub; printf old > other; pwd"),
+    ));
+    let generated = checkout.join("products/sub");
+    for i in 0..1600 {
+        fs::write(generated.join(i.to_string()), i.to_string()).unwrap();
+    }
+    success(&project.build(&outputs, "true"));
+
+    let last = fs::read_dir(generated).unwrap().last().unwrap().unwrap();
+    let name = last.file_name();
+    let file = project.root.join("products/sub").join(&name);
+    let original = fs::metadata(&file).unwrap();
+    let edit = format!(
+        r#"test -e "$TEST_SOURCE/alias" || ln "$TEST_SOURCE/products/sub/{}" "$TEST_SOURCE/alias""#,
+        name.display()
+    );
+    assert_sibling_rollback(&project, &edit);
+    assert_eq!(
+        fs::metadata(project.root.join("alias")).unwrap().ino(),
+        original.ino()
+    );
+    assert_eq!(fs::metadata(file).unwrap().nlink(), 2);
+}
+
+fn assert_sibling_rollback(project: &Project, edit: &str) {
+    let action = format!(
+        r#"if [ "$(cat "$TEST_SOURCE/other")" = new ] && [ -d "$TEST_SOURCE/products" ]; then
+            {edit} || exit 1
+        fi"#
+    );
+    let result = project.during_source_revision_check(
+        &action,
+        &[
+            "run",
+            "--raw",
+            "--output",
+            "products",
+            "--output",
+            "other",
+            "--",
+            "sh",
+            "-ec",
+            "printf new > other",
+        ],
+    );
+    assert!(!result.status.success(), "{edit}");
+    assert!(
+        String::from_utf8_lossy(&result.stderr).contains("Output changed during build: products")
+    );
+    assert_eq!(fs::read(project.root.join("other")).unwrap(), b"old");
+    assert!(!project.root.join(".git/warm/export.json").exists());
 }
 
 #[cfg(target_os = "linux")]

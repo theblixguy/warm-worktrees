@@ -2,18 +2,13 @@ use super::{MirrorPolicy, PathVersion, ignored, inventory::Inventory};
 use crate::filesystem;
 use crate::repo::{CommitId, path::overlaps};
 use anyhow::Result;
-use rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
-use rayon::{ThreadPool, ThreadPoolBuilder};
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
     fs, mem,
     path::{Path, PathBuf},
-    sync::OnceLock,
-    thread,
 };
 
 const MIN_DIRECTORIES_PER_TASK: usize = 4;
-const MAX_DIRECTORY_READERS: usize = 8;
 
 struct Cleanup<'a> {
     inputs: &'a BTreeMap<PathBuf, PathVersion>,
@@ -21,7 +16,6 @@ struct Cleanup<'a> {
     preserve: &'a BTreeSet<PathBuf>,
     includes: Option<&'a [PathBuf]>,
     protected_parents: &'a HashSet<&'a Path>,
-    readers: OnceLock<Option<ThreadPool>>,
 }
 
 #[derive(Default)]
@@ -107,18 +101,7 @@ impl Cleanup<'_> {
 
     fn read_level(&self, checkout: &Path, level: &[PathBuf]) -> Result<Vec<Directory>> {
         let read = |path: &PathBuf| self.clean_directory(checkout, path);
-        if level.len() >= MAX_DIRECTORY_READERS * MIN_DIRECTORIES_PER_TASK
-            && let Some(readers) = self.readers.get_or_init(directory_readers)
-        {
-            return readers.install(|| {
-                level
-                    .par_iter()
-                    .with_min_len(MIN_DIRECTORIES_PER_TASK)
-                    .map(read)
-                    .collect()
-            });
-        }
-        filesystem::batch::map_with_min_batch_size(level, MIN_DIRECTORIES_PER_TASK, read)
+        filesystem::batch::map_directory(level, MIN_DIRECTORIES_PER_TASK, read)
     }
 
     fn clean_directory(&self, checkout: &Path, prefix: &Path) -> Result<Directory> {
@@ -203,7 +186,6 @@ pub(super) fn clean_checkout(
         preserve: &preserve,
         includes: reused_ignored,
         protected_parents: &protected,
-        readers: OnceLock::new(),
     };
     cleanup.walk(source, checkout, &inventory.repositories)
 }
@@ -229,15 +211,4 @@ fn remove_empty_directories(
         }
     }
     Ok(kept)
-}
-
-fn directory_readers() -> Option<ThreadPool> {
-    let available = thread::available_parallelism().ok()?.get();
-    if available <= filesystem::batch::WORKER_COUNT {
-        return None;
-    }
-    ThreadPoolBuilder::new()
-        .num_threads(available.min(MAX_DIRECTORY_READERS))
-        .build()
-        .ok()
 }

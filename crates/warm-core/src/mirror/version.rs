@@ -195,8 +195,10 @@ fn directory_contents(path: &Path, mode: u32) -> Result<ContentVersion> {
             .cmp(right.to_string_lossy().encode_utf16())
     });
     let mut hash = Sha256::new();
-    for group in names.chunks(batch::WORKER_COUNT * batch::DEFAULT_MIN_BATCH_SIZE) {
-        let versions = batch::map(group, |name| version(&path.join(name)))?;
+    for group in names.chunks(batch::DIRECTORY_CHUNK_SIZE) {
+        let versions = batch::map_directory(group, batch::MIN_ENTRIES_PER_TASK, |name| {
+            version(&path.join(name))
+        })?;
         for (name, child) in group.iter().zip(versions) {
             hash.update(serde_json::to_vec(&(
                 name.to_str().context("Product name is not UTF-8")?,
