@@ -8,8 +8,8 @@ mod profile;
 mod tool;
 #[cfg(test)]
 mod tool_tests;
-pub(crate) use tool::Tools;
-pub use tool::{Inspection, Output, ToolState};
+pub use tool::{Inspection, InspectionResult, Output, ToolState};
+pub(crate) use tool::{SavedTool, Tools};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
@@ -80,7 +80,7 @@ pub struct Plan<'config> {
 pub struct Compiler {
     pub name: &'static str,
     pub launcher: Option<&'static str>,
-    pub load: fn(Option<serde_json::Value>) -> Result<Box<dyn ToolState>>,
+    pub load: fn(Option<&serde_json::value::RawValue>) -> Result<Box<dyn ToolState>>,
 }
 
 /// Built-in profile definitions and the compiler identifiers the executable accepts.
@@ -342,6 +342,18 @@ impl Profiles {
         }
     }
 
+    pub(crate) fn validate_registration(&self) -> Result<()> {
+        for (i, compiler) in self.compilers.iter().enumerate() {
+            let name = compiler.name;
+            ensure!(!name.is_empty(), "Missing compiler name");
+            ensure!(
+                !self.compilers[..i].iter().any(|c| c.name == name),
+                "Duplicate compiler {name}"
+            );
+        }
+        Ok(())
+    }
+
     fn bundled(&self) -> Result<&[Profile]> {
         self.parsed
             .get_or_init(|| {
@@ -354,16 +366,13 @@ impl Profiles {
             .map_err(|error| anyhow::anyhow!("Invalid built-in profiles: {error:#}"))
     }
 
-    fn compiler(&self, name: &str) -> Result<&'static Compiler> {
-        self.compilers
-            .iter()
-            .find(|compiler| compiler.name == name)
-            .with_context(|| format!("Unknown compiler {name}"))
+    fn compiler(&self, name: &str) -> Option<&'static Compiler> {
+        self.compilers.iter().find(|compiler| compiler.name == name)
     }
 
     fn check(&self, profiles: &[Profile]) -> Result<()> {
         for name in profiles.iter().filter_map(|p| p.compiler.as_deref()) {
-            self.compiler(name)?;
+            ensure!(self.compiler(name).is_some(), "Unknown compiler {name}");
         }
         Ok(())
     }

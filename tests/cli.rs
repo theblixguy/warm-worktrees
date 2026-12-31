@@ -329,3 +329,18 @@ fn core_rejects_empty_commands_before_creating_a_checkout() {
     }
     assert!(!sample.repo.join(".git/warm/pool.lock").exists());
 }
+
+#[test]
+fn duplicate_compiler_names_are_rejected_before_a_build() {
+    use warm_core::{config::Profiles, repo::Repo};
+    static DUPLICATE: Profiles = Profiles::new(
+        "[]",
+        &[warm_typescript::COMPILER, warm_typescript::COMPILER],
+    );
+    let sample = Sample::new(&[]);
+    let error = Repo::open(&DUPLICATE, &sample.repo).unwrap_err();
+    assert!(
+        error.to_string().contains("Duplicate compiler typescript"),
+        "{error}"
+    );
+}

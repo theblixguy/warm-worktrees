@@ -203,8 +203,7 @@ impl Profile {
         plan.compiler = self
             .compiler
             .as_deref()
-            .map(|name| repo.profiles.compiler(name))
-            .transpose()?;
+            .and_then(|name| repo.profiles.compiler(name));
         let Some(caches) = &self.caches else {
             return Ok(());
         };

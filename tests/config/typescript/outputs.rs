@@ -1025,3 +1025,32 @@ fn pool_listing_and_builds_validate_saved_compiler_state_before_reuse() {
     fs::write(record, valid.to_string()).unwrap();
     project.sample.warm(&["pool", "list", "--json"]);
 }
+
+#[test]
+fn duplicate_compiler_fields_stop_listing_and_building_before_reuse() {
+    let project = TypeScriptProject::new(&options());
+    run(&mut project.command_with_settings(&[]));
+    let record = project
+        .sample
+        .repo
+        .join(".git/warm/build-1.last-build.json");
+    let valid = fs::read_to_string(&record).unwrap();
+    for (key, invalid) in [
+        ("typescript", "{}"),
+        ("optionsKey", r#""invalid""#),
+        ("buildInfo", r#""../main.ts""#),
+    ] {
+        let field = format!(r#""{key}":"#);
+        let duplicate = valid.replacen(&field, &format!("{field}{invalid},{field}"), 1);
+        fs::write(&record, &duplicate).unwrap();
+        for args in [&["pool", "list", "--json"][..], &["run", "--", "true"]] {
+            let result = project.sample.cmd().args(args).output().unwrap();
+            let error = String::from_utf8_lossy(&result.stderr);
+            assert!(
+                !result.status.success() && error.contains("build-1.last-build.json"),
+                "{key}: {error}"
+            );
+            assert_eq!(fs::read_to_string(&record).unwrap(), duplicate);
+        }
+    }
+}

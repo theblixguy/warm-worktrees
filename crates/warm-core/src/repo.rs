@@ -64,6 +64,7 @@ impl Repo {
     /// Returns an error if Git cannot identify the worktree or the required paths cannot be
     /// accessed.
     pub fn open(profiles: &'static crate::config::Profiles, directory: &Path) -> Result<Self> {
+        profiles.validate_registration()?;
         let cwd = directory
             .canonicalize()
             .with_context(|| format!("opening {}", directory.display()))?;

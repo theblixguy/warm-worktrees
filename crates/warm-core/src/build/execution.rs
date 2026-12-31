@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{
     Options,
-    config::{Config, Inspection, Plan, Tools},
+    config::{Config, Inspection, InspectionResult, Plan, Tools},
     mirror::{self, MirrorPolicy},
     pool::{LastSuccessfulBuild, Lease},
     process::{ManagedSignals, Output, Run},
@@ -127,13 +127,12 @@ impl Build<'_> {
             policy,
             outputs: self.config.outputs.clone(),
             inferred_retain: plan.inferred_retain,
-            tools,
             source: repo.source.clone(),
             commit: repo.head.clone().context("missing build revision")?,
             branch,
             preference,
         };
-        crate::filesystem::write_json(&record_path, &last_build)
+        last_build.save(&record_path, tools)
     }
 
     fn prepare_checkout(
@@ -287,17 +286,20 @@ impl Build<'_> {
         plan.prepare_with(repo, self.lease, &env, &mut reuse.preparation, |cmd| {
             Ok(prep.execute(cmd, Output::Preparation)?.code)
         })?;
-        tools.inspect(
+        let inspection = tools.inspect(
             plan,
             Inspection {
                 checkout,
                 env: &env,
                 sync,
                 prepared: reuse.preparation.iter().any(|step| step.reason.is_some()),
-                error: &mut reuse.compiler_inspection_error,
-                reused: &mut reuse.compiler_settings_reused,
             },
         )?;
+        match inspection {
+            InspectionResult::Reused => reuse.compiler_settings_reused = true,
+            InspectionResult::Failed(message) => reuse.compiler_inspection_error = Some(message),
+            InspectionResult::Skipped | InspectionResult::Inspected => {}
+        }
         let restored = if self.lease.created {
             plan.restore_tool_cache()?
         } else {

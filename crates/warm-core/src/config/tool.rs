@@ -5,7 +5,7 @@ use super::{
 };
 use crate::mirror::CheckoutSync;
 use anyhow::{Context, Result};
-use serde_json::Value;
+use serde_json::value::RawValue;
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -25,14 +25,14 @@ pub trait ToolState {
     /// # Errors
     ///
     /// Returns an error if Warm cannot prepare the outputs.
-    fn inspect(&mut self, plan: &mut Plan<'_>, input: Inspection<'_>) -> Result<()>;
+    fn inspect(&mut self, plan: &mut Plan<'_>, input: Inspection<'_>) -> Result<InspectionResult>;
 
     /// Returns the state to save after a successful build.
     ///
     /// # Errors
     ///
     /// Returns an error if the state cannot be serialised.
-    fn record(self: Box<Self>, checkout: &Path) -> Result<Option<Value>>;
+    fn record(self: Box<Self>, checkout: &Path) -> Result<Option<Box<RawValue>>>;
 }
 
 /// The expected kind of an output relative to the checkout.
@@ -43,10 +43,26 @@ pub enum Output<'a> {
     Directory(&'a Path),
 }
 
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct SavedTool {
+    pub(crate) name: String,
+    pub(crate) state: Box<RawValue>,
+}
+
 #[derive(Default)]
 pub(crate) struct Tools(BTreeMap<&'static str, Box<dyn ToolState>>);
 
-/// Inputs and diagnostics for a tool running in the prepared checkout.
+/// The outcome of inspection when the build can proceed.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum InspectionResult {
+    Skipped,
+    Reused,
+    Inspected,
+    Failed(String),
+}
+
+/// Inputs for a tool running in the prepared checkout.
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Inspection<'a> {
@@ -54,17 +70,22 @@ pub struct Inspection<'a> {
     pub env: &'a BTreeMap<String, String>,
     pub sync: &'a CheckoutSync,
     pub prepared: bool,
-    pub error: &'a mut Option<String>,
-    pub reused: &'a mut bool,
 }
 
 impl Profiles {
-    pub(crate) fn decode(&self, mut saved: BTreeMap<String, Value>) -> Result<Tools> {
+    pub(crate) fn decode(&self, saved: Vec<SavedTool>) -> Result<Tools> {
         let mut tools = Tools::default();
-        for compiler in self.compilers {
-            if let Some(state) = saved.remove(compiler.name).filter(|v| !v.is_null()) {
-                tools.0.insert(compiler.name, (compiler.load)(Some(state))?);
-            }
+        for SavedTool { name, state } in saved {
+            let Some(compiler) = self.compiler(&name) else {
+                continue;
+            };
+            anyhow::ensure!(
+                !tools.0.contains_key(compiler.name),
+                "Duplicate state for {name}"
+            );
+            tools
+                .0
+                .insert(compiler.name, (compiler.load)(Some(&state))?);
         }
         Ok(tools)
     }
@@ -78,9 +99,13 @@ impl Tools {
         Ok(())
     }
 
-    pub(crate) fn inspect(&mut self, plan: &mut Plan<'_>, input: Inspection<'_>) -> Result<()> {
+    pub(crate) fn inspect(
+        &mut self,
+        plan: &mut Plan<'_>,
+        input: Inspection<'_>,
+    ) -> Result<InspectionResult> {
         let Some(compiler) = plan.compiler else {
-            return Ok(());
+            return Ok(InspectionResult::Skipped);
         };
         let tool = match self.0.entry(compiler.name) {
             std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
@@ -91,11 +116,14 @@ impl Tools {
         tool.inspect(plan, input)
     }
 
-    pub(crate) fn record(self, checkout: &Path) -> Result<BTreeMap<String, Value>> {
-        let mut saved = BTreeMap::new();
+    pub(crate) fn record(self, checkout: &Path) -> Result<Vec<SavedTool>> {
+        let mut saved = Vec::new();
         for (name, tool) in self.0 {
             if let Some(value) = tool.record(checkout)? {
-                saved.insert(name.into(), value);
+                saved.push(SavedTool {
+                    name: name.into(),
+                    state: value,
+                });
             }
         }
         Ok(saved)

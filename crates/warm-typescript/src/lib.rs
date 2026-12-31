@@ -11,9 +11,10 @@ use compiler::{Identity, Installation};
 use outputs::Outputs;
 use project::Project;
 use serde::{Deserialize, Serialize};
+use serde_json::value::{RawValue, to_raw_value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use warm_core::config::{Inspection, Plan, ToolState, paths};
+use warm_core::config::{Inspection, InspectionResult, Plan, ToolState, paths};
 
 /// Selects TypeScript by name and recognises a project-local npm launcher.
 pub const COMPILER: warm_core::config::Compiler = warm_core::config::Compiler {
@@ -77,7 +78,7 @@ impl ToolState for TypeScript {
         Ok(())
     }
 
-    fn inspect(&mut self, plan: &mut Plan<'_>, input: Inspection<'_>) -> Result<()> {
+    fn inspect(&mut self, plan: &mut Plan<'_>, input: Inspection<'_>) -> Result<InspectionResult> {
         let Inspection {
             checkout,
             env,
@@ -90,32 +91,71 @@ impl ToolState for TypeScript {
             if let Some(saved) = &mut self.previous {
                 saved.invalidate_outputs();
             }
-            return Ok(());
+            return Ok(InspectionResult::Skipped);
         };
 
-        let path = project.path.strip_prefix(checkout)?.to_owned();
+        let path = project.path.strip_prefix(checkout)?;
         let previous = self.previous.take();
         let mut previous =
-            previous.filter(|saved| saved.project.as_ref().is_none_or(|p| p == &path));
-        let invocation = invocation(plan)?;
+            previous.filter(|saved| saved.project.as_ref().is_none_or(|p| p == path));
 
         if !prepared
             && sync.same_inputs()
             && let Some(identity) = &compiler.identity
-            && let Some(saved) =
-                previous.take_if(|saved| saved.can_reuse(&invocation, identity, checkout))
         {
-            *input.reused = true;
-            return self.use_compiler_settings(plan, saved);
+            let invocation = invocation(plan)?;
+            if let Some(saved) =
+                previous.take_if(|saved| saved.can_reuse(&invocation, identity, checkout))
+            {
+                self.use_compiler_settings(plan, saved)?;
+                return Ok(InspectionResult::Reused);
+            }
         }
 
         let inspect::Inspection { settings, identity } =
             compiler.inspect(&cwd, &plan.command()[1..], env);
-        let settings = settings
-            .inspect_err(|error| {
-                *input.error = Some(format!("{error:#}"));
-            })
-            .ok();
+        let (settings, outcome) = match settings {
+            Ok(settings) => (Some(settings), InspectionResult::Inspected),
+            Err(error) => (None, InspectionResult::Failed(format!("{error:#}"))),
+        };
+        self.prepare_outputs(plan, &input, project, settings, identity, previous)?;
+        Ok(outcome)
+    }
+
+    fn record(self: Box<Self>, checkout: &Path) -> Result<Option<Box<RawValue>>> {
+        Ok(self
+            .previous
+            .and_then(|inv| inv.recorded(checkout))
+            .as_ref()
+            .map(to_raw_value)
+            .transpose()?)
+    }
+}
+
+impl TypeScript {
+    fn load(state: Option<&RawValue>) -> Result<Box<dyn ToolState>> {
+        let previous = state
+            .map(|raw| serde_json::from_str::<CompilerInvocation>(raw.get()))
+            .transpose()?;
+        if let Some(saved) = &previous {
+            saved.validate()?;
+        }
+        Ok(Box::new(Self { previous }))
+    }
+
+    fn prepare_outputs(
+        &mut self,
+        plan: &mut Plan<'_>,
+        input: &Inspection<'_>,
+        project: Project,
+        settings: Option<serde_json::Value>,
+        identity: Option<Identity>,
+        previous: Option<CompilerInvocation>,
+    ) -> Result<()> {
+        let checkout = input.checkout;
+        let cwd = checkout.join(plan.subdir()?);
+        let invocation = invocation(plan)?;
+        let path = project.path.strip_prefix(checkout)?.to_owned();
         let same_target = previous.as_ref().is_some_and(|old| {
             old.invocation == invocation || old.same_destinations(&project, &cwd, checkout)
         });
@@ -150,10 +190,10 @@ impl ToolState for TypeScript {
         };
 
         let compiler_key = if inspected
-            && !prepared
+            && !input.prepared
             && configs
                 .as_ref()
-                .is_some_and(|files| files.has_fixed_inputs(checkout, sync))
+                .is_some_and(|files| files.has_fixed_inputs(checkout, input.sync))
         {
             verified().map(|id| id.key.clone())
         } else {
@@ -170,27 +210,7 @@ impl ToolState for TypeScript {
             state,
             origin,
         };
-        self.prepare_compiler_outputs(plan, &input, current, previous.as_ref())
-    }
-
-    fn record(self: Box<Self>, checkout: &Path) -> Result<Option<serde_json::Value>> {
-        Ok(self
-            .previous
-            .and_then(|inv| inv.recorded(checkout))
-            .map(serde_json::to_value)
-            .transpose()?)
-    }
-}
-
-impl TypeScript {
-    fn load(state: Option<serde_json::Value>) -> Result<Box<dyn ToolState>> {
-        let previous = state
-            .map(serde_json::from_value::<CompilerInvocation>)
-            .transpose()?;
-        if let Some(saved) = &previous {
-            saved.validate()?;
-        }
-        Ok(Box::new(Self { previous }))
+        self.prepare_compiler_outputs(plan, input, current, previous.as_ref())
     }
 
     fn prepare_compiler_outputs(
