@@ -40,7 +40,7 @@ pub struct Config {
     builtin_profiles: bool,
     profiles: Vec<Profile>,
     #[serde(skip_serializing)]
-    pub(crate) pool_size: Option<u32>,
+    pub(crate) pool_size: Option<crate::PoolSize>,
     pub(crate) retain: Vec<PathBuf>,
     /// Cache paths Warm can copy into another checkout when the destination is missing.
     pub(crate) copy_to_new_checkouts: Vec<PathBuf>,
@@ -181,11 +181,6 @@ impl Config {
     }
 
     fn validate(&mut self, root: &Path) -> Result<()> {
-        ensure!(
-            self.pool_size.is_none_or(|v| (1..=128).contains(&v)),
-            "poolSize must be an integer from 1 to 128"
-        );
-
         for paths in [
             &mut self.verification_files,
             &mut self.retain,

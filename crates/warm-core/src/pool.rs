@@ -25,6 +25,16 @@ use anyhow::Result;
 use std::{fs::File, path::PathBuf};
 
 /// Holds the repository lock while a command inspects or changes the pool.
+///
+/// Changes require exclusive access even when callers share the same lock.
+///
+/// ```compile_fail,E0308
+/// use warm_core::pool::{LockedPool, edit};
+///
+/// fn release(pool: &LockedPool) {
+///     let _ = edit::release(pool, None);
+/// }
+/// ```
 #[derive(Debug)]
 pub struct LockedPool {
     pub(crate) repo: Repo,
@@ -51,7 +61,7 @@ impl LockedPool {
     /// # Errors
     ///
     /// Returns an error if the pool is busy or Warm cannot save the caches.
-    pub fn save_caches(&self) -> Result<()> {
+    pub fn save_caches(&mut self) -> Result<()> {
         lease::ensure_can_save_caches(&self.repo)?;
         Config::load(&self.repo)?.save_caches(&self.repo)
     }

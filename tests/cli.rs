@@ -281,3 +281,51 @@ fn builds_inherit_current_values_and_clear_repository_local_git_overrides() {
         assert_eq!(support::success(out), format!("{expected}tracked"));
     }
 }
+
+#[test]
+fn pool_size_limits_apply_to_the_cli_configuration_and_core() {
+    use warm_core::{PoolSize, config::Profiles, repo::Repo};
+    static EMPTY: Profiles = Profiles::new("[]", &[]);
+    let sample = Sample::new(&[]);
+    let repo = Repo::open(&EMPTY, &sample.repo).unwrap();
+    for size in [0, 1, 128, 129] {
+        let valid = matches!(size, 1 | 128);
+        let argument = size.to_string();
+        assert_eq!(PoolSize::try_from(size).is_ok(), valid);
+        let result = sample
+            .cmd()
+            .args(["run", "--pool-size", &argument, "--", "true"])
+            .output()
+            .unwrap();
+        assert_eq!(result.status.success(), valid, "{result:?}");
+        let config = sample.repo.join("warm.json5");
+        fs::write(&config, format!("{{poolSize: {size}}}")).unwrap();
+        assert_eq!(warm_core::config::Config::load(&repo).is_ok(), valid);
+        fs::remove_file(config).unwrap();
+    }
+}
+
+#[test]
+fn core_rejects_empty_commands_before_creating_a_checkout() {
+    use warm_core::{Logging, Options, build, config::Profiles, process, repo::Repo};
+    static EMPTY: Profiles = Profiles::new("[]", &[]);
+    let sample = Sample::new(&[]);
+    let mut repo = Repo::open(&EMPTY, &sample.repo).unwrap();
+    let options = Options {
+        logging: Logging::Raw,
+        pool_size: None,
+        wait: std::time::Duration::ZERO,
+        outputs: vec![],
+        symbols: vec![],
+        write_back: false,
+    };
+    for cmd in [vec![], vec![String::new()]] {
+        for result in [
+            build::run(&mut repo, &cmd, &options),
+            process::in_place(&repo, &cmd, &std::collections::BTreeMap::new()),
+        ] {
+            assert!(result.unwrap_err().to_string().contains("build command"));
+        }
+    }
+    assert!(!sample.repo.join(".git/warm/pool.lock").exists());
+}

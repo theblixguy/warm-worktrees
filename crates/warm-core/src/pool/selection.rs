@@ -28,7 +28,7 @@ enum CheckoutAffinity {
 /// Returns an error if the request times out or the checkout cannot be prepared.
 pub(crate) fn reserve<T>(
     repo: &Repo,
-    size: Option<u32>,
+    size: Option<crate::PoolSize>,
     wait: Duration,
     command: &[String],
     config: &Config,
@@ -39,7 +39,7 @@ pub(crate) fn reserve<T>(
         .context("wait is too long")?;
     let preference = config.checkout_preference_from_source(repo, command)?;
     let machine = Machine::open()?;
-    let pool_size = size.or(config.pool_size);
+    let pool_size = size.or(config.pool_size).map(u32::from);
     let free_space_target = machine.settings()?.free_space_target;
 
     let head = repo

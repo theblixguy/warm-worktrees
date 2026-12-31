@@ -105,8 +105,8 @@ fn execute(action: Action) -> Result<i32> {
             fs::create_dir_all(&cache)?;
             println!("{}", cache.display());
         }
-        Action::Checkout(cmd) => cmd.execute(&pool()?)?,
-        Action::Pool(cmd) => cmd.execute(&pool()?)?,
+        Action::Checkout(cmd) => cmd.execute(&mut pool()?)?,
+        Action::Pool(cmd) => cmd.execute(&mut pool()?)?,
     }
     Ok(0)
 }

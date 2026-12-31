@@ -58,7 +58,7 @@ struct Candidate {
 ///
 /// Returns an error if Warm cannot inspect the pool or safely remove a selected checkout.
 pub fn prune_builds(
-    pool: &crate::pool::LockedPool,
+    pool: &mut crate::pool::LockedPool,
     policy: PrunePolicy,
     mode: Removal,
 ) -> Result<()> {
@@ -95,7 +95,7 @@ pub fn prune_builds(
 ///
 /// Returns an error if the checkout is unknown, in use or unsafe to remove.
 pub fn remove_selected(
-    pool: &crate::pool::LockedPool,
+    pool: &mut crate::pool::LockedPool,
     selection: CheckoutSelection<'_>,
     mode: Removal,
 ) -> Result<()> {
@@ -128,7 +128,7 @@ pub fn remove_selected(
 /// # Errors
 ///
 /// Returns an error if store access or removal fails. Earlier removals may have completed.
-pub fn prune(pool: &crate::pool::LockedPool, mode: Removal) -> Result<()> {
+pub fn prune(pool: &mut crate::pool::LockedPool, mode: Removal) -> Result<()> {
     let repo = &pool.repo;
     let listed = list_worktrees(&repo.source)?;
     let active = edit::active_sources(repo)?;

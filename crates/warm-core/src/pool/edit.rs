@@ -78,7 +78,7 @@ pub(super) fn check_build_source(repo: &Repo) -> Result<()> {
 /// # Errors
 ///
 /// Returns an error if the branch cannot be used or Warm cannot safely create or reuse a checkout.
-pub fn acquire(pool: &crate::pool::LockedPool, branch: &str, mode: BranchMode) -> Result<()> {
+pub fn acquire(pool: &mut crate::pool::LockedPool, branch: &str, mode: BranchMode) -> Result<()> {
     let repo = &pool.repo;
     ensure!(
         !branch.starts_with('-')
@@ -261,7 +261,7 @@ fn matches_branch_checkout(repo: &Repo, path: &Path, branch: &str) -> Result<boo
 /// # Errors
 ///
 /// Returns an error if the checkout has work to preserve, is in use or cannot be released safely.
-pub fn release(pool: &crate::pool::LockedPool, branch: Option<&str>) -> Result<()> {
+pub fn release(pool: &mut crate::pool::LockedPool, branch: Option<&str>) -> Result<()> {
     let repo = &pool.repo;
     let listed = list_worktrees(&repo.source)?;
     let path = if let Some(branch) = branch {

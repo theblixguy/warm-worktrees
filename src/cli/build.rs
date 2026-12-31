@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, ensure};
 use clap::Args;
 use std::{path::PathBuf, time::Duration};
-use warm_core::{Logging, Options, repo::relative_path};
+use warm_core::{Logging, Options, PoolSize, repo::relative_path};
 
 /// A parsed build invocation with its working directory and execution mode.
 #[derive(Debug)]
@@ -29,8 +29,12 @@ pub(crate) struct RunArgs {
     from: Option<String>,
     #[arg(long, conflicts_with_all = ["pool_size", "wait", "no_wait", "output", "symbols", "write_back"], help = "Run directly in the selected worktree with the project's cache environment.")]
     in_place: bool,
-    #[arg(long, value_name = "count", value_parser = clap::value_parser!(u32).range(1..=128), help = "Set the repository pool size for this run.")]
-    pool_size: Option<u32>,
+    #[arg(
+        long,
+        value_name = "count",
+        help = "Set the repository pool size for this run."
+    )]
+    pool_size: Option<PoolSize>,
     #[command(flatten)]
     waiting: WaitArgs,
     #[arg(

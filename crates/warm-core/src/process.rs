@@ -8,7 +8,7 @@ use crate::{
     pool::Lease,
     repo::{Repo, clear_repository_git_env},
 };
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use diagnostic_pipe::DiagnosticPipe;
 pub use group::send_signal;
 use rustix::process::Signal;
@@ -196,17 +196,23 @@ impl Run<'_> {
     }
 }
 
+pub(crate) fn validate_command(argv: &[String]) -> Result<()> {
+    ensure!(
+        argv.first().is_some_and(|s| !s.is_empty()),
+        "Put -- before the build command."
+    );
+    Ok(())
+}
+
 /// Runs the command in the selected worktree and returns its exit code, forwarding terminal
 /// signals.
 ///
 /// # Errors
 ///
-/// Returns an error if Warm cannot prepare the environment, start the child or wait for it.
-///
-/// # Panics
-///
-/// Can panic if `argv` is empty.
+/// Returns an error if the command is empty, the environment is invalid or the child
+/// cannot start or finish.
 pub fn in_place(repo: &Repo, argv: &[String], env: &BTreeMap<String, String>) -> Result<i32> {
+    validate_command(argv)?;
     let interactive =
         io::stdin().is_terminal() || io::stdout().is_terminal() || io::stderr().is_terminal();
     let foreground = interactive.then(tempfile::NamedTempFile::new).transpose()?;

@@ -97,7 +97,7 @@ impl CheckoutCommand {
     /// # Errors
     ///
     /// Propagates errors from the requested checkout operation.
-    pub(crate) fn execute(self, pool: &LockedPool) -> Result<()> {
+    pub(crate) fn execute(self, pool: &mut LockedPool) -> Result<()> {
         match self {
             Self::Status(output) => inspect::status(pool, output.format()),
             Self::Doctor(output) => inspect::doctor(pool, output.format()),
@@ -121,7 +121,7 @@ impl PoolCommand {
     /// # Errors
     ///
     /// Propagates errors from the requested checkout operation.
-    pub(crate) fn execute(self, pool: &LockedPool) -> Result<()> {
+    pub(crate) fn execute(self, pool: &mut LockedPool) -> Result<()> {
         match self {
             Self::List { sizes, output } => {
                 let details = if sizes {

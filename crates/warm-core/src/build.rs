@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 ///
 /// Warm can fail to reserve or prepare the checkout, deliver outputs or record the build.
 pub fn run(repo: &mut Repo, cmd: &[String], options: &Options) -> Result<i32> {
+    crate::process::validate_command(cmd)?;
     let start = Instant::now();
     let signals = ManagedSignals::install()?;
     let mut config = Config::load(repo)?;

@@ -8,4 +8,4 @@ pub mod pool;
 pub mod process;
 pub mod repo;
 
-pub use options::{Format, Logging, Options};
+pub use options::{Format, Logging, Options, PoolSize};
