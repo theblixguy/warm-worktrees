@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize, Serializer};
 use sha2::{Digest, Sha256};
 
 use super::files::is_sha256_digest;
-use crate::filesystem::{self, cloning::attributes};
+use crate::filesystem::{self, batch, cloning::attributes};
 
 const INVALID_VERSION: &str = "invalid stored path version";
 
@@ -195,11 +195,14 @@ fn directory_contents(path: &Path, mode: u32) -> Result<ContentVersion> {
             .cmp(right.to_string_lossy().encode_utf16())
     });
     let mut hash = Sha256::new();
-    for name in names {
-        hash.update(serde_json::to_vec(&(
-            name.to_str().context("Product name is not UTF-8")?,
-            version(&path.join(&name))?,
-        ))?);
+    for group in names.chunks(batch::WORKER_COUNT * batch::DEFAULT_MIN_BATCH_SIZE) {
+        let versions = batch::map(group, |name| version(&path.join(name)))?;
+        for (name, child) in group.iter().zip(versions) {
+            hash.update(serde_json::to_vec(&(
+                name.to_str().context("Product name is not UTF-8")?,
+                child,
+            ))?);
+        }
     }
 
     Ok(ContentVersion {

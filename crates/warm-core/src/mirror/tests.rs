@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 
 use super::metadata::file_key;
 use super::version;
+use crate::filesystem::cloning::attributes;
 use crate::repo::path::{RepositoryPath, resolve};
 
 static EMPTY: crate::config::Profiles = crate::config::Profiles::new("[]", &[]);
@@ -54,7 +55,8 @@ fn file_versions_hash_the_complete_file_and_permissions() {
         fs::write(&path, &bytes).unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(mode)).unwrap();
 
-        let expected = format!("file:{mode}:{}", hex::encode(Sha256::digest(bytes)));
+        let digest = journal_digest(&path, Sha256::new().chain_update(bytes));
+        let expected = format!("file:{mode}:{digest}");
         assert_eq!(version(&path).unwrap().to_string(), expected);
     }
 
@@ -75,6 +77,43 @@ fn a_symlink_target_that_cannot_be_recorded_names_the_link() {
 
     let error = version(&link).unwrap_err().to_string();
     assert!(error.contains(link.to_str().unwrap()), "{error}");
+}
+
+#[test]
+fn large_directory_versions_match_the_recovery_journal_format() {
+    let temp = tempfile::tempdir().unwrap();
+    fs::set_permissions(temp.path(), fs::Permissions::from_mode(0o700)).unwrap();
+    // The last two names sort in opposite orders in UTF-8 and UTF-16.
+    let names = (0..1600)
+        .map(|n| format!("{n:04}"))
+        .chain(["\u{10000}", "\u{e000}"].map(String::from));
+    for name in names.clone().rev() {
+        fs::write(temp.path().join(&name), name).unwrap();
+    }
+
+    let mut entries = Sha256::new();
+    for name in names {
+        let child = version(&temp.path().join(&name)).unwrap();
+        entries.update(format!(r#"["{name}","{child}"]"#));
+    }
+    let digest = journal_digest(temp.path(), entries);
+    assert_eq!(
+        version(temp.path()).unwrap().to_string(),
+        format!("directory:448:{digest}")
+    );
+}
+
+fn journal_digest(path: &Path, contents: Sha256) -> String {
+    let digest = contents.finalize();
+    let file = fs::File::open(path).unwrap();
+    let Some(attributes) = attributes::fingerprint(&file).unwrap() else {
+        return hex::encode(digest);
+    };
+    let mut expected = Sha256::new();
+    expected.update(b"warm-content-and-attributes");
+    expected.update(digest);
+    expected.update(attributes);
+    hex::encode(expected.finalize())
 }
 
 #[test]
