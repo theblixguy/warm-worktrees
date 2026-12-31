@@ -85,7 +85,9 @@ impl Build<'_> {
             restored_caches,
             ..Reuse::default()
         });
-        let execution = timed(&mut r.build_ms, || self.execute_command(&mut plan, reuse))?;
+        let execution = timed(&mut r.build_ms, || {
+            self.execute_command(&mut plan, reuse, &sync)
+        })?;
         r.exit = execution.code;
         if execution.hits + execution.misses > 0 {
             r.cache = Some(Cache {
@@ -268,6 +270,7 @@ impl Build<'_> {
         &self,
         plan: &mut Plan<'_>,
         reuse: &mut Reuse,
+        sync: &mirror::CheckoutSync,
     ) -> Result<crate::process::Execution> {
         let repo = self.repo;
         let checkout = &self.lease.path;
@@ -284,7 +287,7 @@ impl Build<'_> {
         plan.prepare_with(repo, self.lease, &env, &mut reuse.preparation, |cmd| {
             Ok(prep.execute(cmd, Output::Preparation)?.code)
         })?;
-        let restored = plan.inspect_compiler(repo, self.lease, &env, reuse)?;
+        let restored = plan.inspect_compiler(repo, self.lease, &env, reuse, sync)?;
         reuse.restored_caches.extend(restored);
         reuse.retain.clone_from(&plan.retain);
         reuse.reset_on_change.clone_from(&plan.reset_on_change);

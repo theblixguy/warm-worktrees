@@ -1,11 +1,13 @@
 use super::{
     Outputs,
+    compiler::Identity,
     settings::{self, CompilerOptions, PathOption},
 };
 use crate::config::{
     hash_json,
     paths::{checked, joined},
 };
+use crate::mirror::{CheckoutSync, PathVersion};
 use serde::{Deserialize, de::IgnoredAny};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -109,7 +111,23 @@ impl Project {
             && self.overrides.no_emit == other.overrides.no_emit
     }
 
-    pub(super) fn config_files(&self, checkout: &Path) -> Option<ConfigFiles> {
+    pub(super) fn outputs(
+        self,
+        checkout: &Path,
+        settings: Option<serde_json::Value>,
+        identity: Option<&Identity>,
+    ) -> Option<(Outputs, Option<ConfigFiles>)> {
+        if let Some(settings) = settings {
+            let outputs = settings::output_layout(checkout, &self.path, settings).ok()?;
+            let inputs = identity.and_then(|_| self.config_files(checkout));
+            return Some((outputs, inputs));
+        }
+        let inputs = self.config_files(checkout)?;
+        let outputs = self.declared_layout(checkout, &inputs)?;
+        Some((outputs, Some(inputs)))
+    }
+
+    fn config_files(&self, checkout: &Path) -> Option<ConfigFiles> {
         let mut pending = vec![Visit::Read(self.path.clone())];
         let mut active = BTreeSet::new();
         let mut configs = BTreeMap::new();
@@ -159,11 +177,7 @@ impl Project {
         })
     }
 
-    pub(super) fn declared_layout(
-        mut self,
-        checkout: &Path,
-        configs: &ConfigFiles,
-    ) -> Option<Outputs> {
+    fn declared_layout(mut self, checkout: &Path, configs: &ConfigFiles) -> Option<Outputs> {
         let mut inputs = Vec::new();
         for (config, file) in &configs.files {
             if file.references.is_some() {
@@ -225,6 +239,31 @@ impl ConfigFiles {
             }
         }
         hash_json(&(&self.contents_key, compiler_key, names)).ok()
+    }
+
+    pub(super) fn has_fixed_inputs(&self, checkout: &Path, sync: &CheckoutSync) -> bool {
+        let mirrored = |path: &Path| {
+            path.strip_prefix(checkout)
+                .is_ok_and(|name| matches!(sync.input_version(name), Some(PathVersion::File(_))))
+        };
+
+        // Globs can match retained files outside the mirrored inputs.
+        if self.files.iter().any(|(path, file)| {
+            file.include.is_some() || file.references.is_some() || !mirrored(path)
+        }) {
+            return false;
+        }
+        let Some((project, root)) = self.files.first() else {
+            return false;
+        };
+        let Some(dir) = project.parent() else {
+            return false;
+        };
+        !root.files.is_empty()
+            && root
+                .files
+                .iter()
+                .all(|name| compiler_path(name).is_some_and(|path| mirrored(&joined(dir, &path))))
     }
 }
 
