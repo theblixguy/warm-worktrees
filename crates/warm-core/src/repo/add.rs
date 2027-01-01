@@ -223,11 +223,10 @@ fn clone_matching_files(source: &Path, destination: &Path) -> Result<bool> {
     if candidates.is_empty() {
         return Ok(false);
     }
-    exclude_transformed_files(destination, &mut candidates)?;
-    if candidates.is_empty() {
-        return Ok(false);
-    }
-    let checkout = Checkout::discover(destination)?;
+    let ((), checkout) = batch::try_join(
+        || exclude_transformed_files(destination, &mut candidates),
+        || Checkout::discover(destination),
+    )?;
     tracked::clone_files(source, &checkout, &candidates)
 }
 
