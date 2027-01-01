@@ -14,7 +14,7 @@ use warm_core::Format;
 pub(crate) enum Action {
     #[command(about = "Run a command in a build checkout or your own worktree.")]
     Run(build::RunArgs),
-    #[command(subcommand, about = "Create a Git worktree.")]
+    #[command(subcommand, about = "Create a Git worktree with copy-on-write clones.")]
     Worktree(WorktreeCommand),
     #[command(about = "Show timings and reuse for the last build.")]
     Explain(OutputArgs),
@@ -54,7 +54,8 @@ pub(crate) enum Action {
 #[derive(Subcommand)]
 pub(crate) enum WorktreeCommand {
     #[command(
-        about = "Check out a revision and restore the project's selected caches.",
+        about = "Clone matching files and restore the project's selected caches.",
+        after_help = "Use Git 2.98 or later with core.useNanosec=true in every client. The Git build and filesystem must support nanosecond timestamps.",
         override_usage = "warm worktree add [-b <branch>] <path> [<revision>]"
     )]
     Add {
