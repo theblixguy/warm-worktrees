@@ -197,6 +197,34 @@ PATH="$TEST_TOOL_PATH" exec git "$@"
 }
 
 #[test]
+fn lowering_the_machine_limit_counts_builds_above_the_new_limit() {
+    let project = Project::new("repository");
+    let home = project.dir.path().join("home");
+    fs::create_dir(&home).unwrap();
+    let settings = home.join("settings.json5");
+    fs::write(&settings, "{maxConcurrent: 3}").unwrap();
+    let mut first = Running::start(&project, &project.root);
+    let mut second = Running::start(&project, &project.root);
+    let mut third = Running::start(&project, &project.root);
+
+    let args = ["run", "--pool-size", "4", "--no-wait", "--", "cat", "input"];
+    let assert_blocked = || {
+        let error = project.failed(&args);
+        let holder = format!("Waiting on {}", project.root.display());
+        assert!(error.contains(&holder), "{error}");
+    };
+    assert_blocked();
+
+    fs::write(&settings, "{maxConcurrent: 1}").unwrap();
+    first.finish();
+    assert_blocked();
+    second.finish();
+    assert_blocked();
+    third.finish();
+    assert_eq!(project.warm(&args), "first");
+}
+
+#[test]
 fn raising_the_machine_limit_releases_a_queued_build() {
     let project = Project::new("repository");
     let home = project.dir.path().join("home");
