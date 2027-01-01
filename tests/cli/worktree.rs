@@ -1,7 +1,7 @@
 use crate::support::{Sample, git, git_environment, success};
 use std::{
     fs,
-    os::unix::fs::{PermissionsExt, symlink},
+    os::unix::fs::{MetadataExt, PermissionsExt, symlink},
     time::{Duration, SystemTime},
 };
 
@@ -162,6 +162,247 @@ fn the_first_worktree_can_start_on_an_unborn_branch() {
         git(&edit, &["status", "--porcelain=v2", "--branch"]),
         "# branch.oid (initial)\n# branch.head edit\n"
     );
+}
+
+#[test]
+fn inherited_checkout_permissions_match_git() {
+    let sample = project(&[("file", "committed")]);
+    let root = sample.root.path();
+    #[cfg(target_os = "linux")]
+    let group = {
+        use rustix::process::{getegid, getgroups};
+
+        fs::File::open(sample.repo.join("file"))
+            .unwrap()
+            .set_modified(SystemTime::UNIX_EPOCH)
+            .unwrap();
+        let primary = getegid();
+        getgroups().unwrap().into_iter().find(|&gid| gid != primary)
+    };
+    for name in ["native", "edit"] {
+        let dir = root.join(name);
+        fs::create_dir(&dir).unwrap();
+        #[cfg(target_os = "linux")]
+        {
+            if let Some(gid) = group {
+                std::os::unix::fs::chown(&dir, None, Some(gid.as_raw())).unwrap();
+            }
+            fs::set_permissions(&dir, fs::Permissions::from_mode(0o2755)).unwrap();
+        }
+        #[cfg(target_os = "macos")]
+        success(
+            std::process::Command::new("chmod")
+                .args([
+                    "+a",
+                    "everyone allow readattr,file_inherit,directory_inherit",
+                ])
+                .arg(&dir)
+                .output()
+                .unwrap(),
+        );
+    }
+
+    git(&sample.repo, &["worktree", "add", "../native", "HEAD"]);
+    sample.warm(&["worktree", "add", "../edit", "HEAD"]);
+    let native = root.join("native/file");
+    let edit = root.join("edit/file");
+    assert_eq!(fs::read(&edit).unwrap(), fs::read(&native).unwrap());
+    let expected = fs::metadata(&native).unwrap();
+    let actual = fs::metadata(&edit).unwrap();
+    #[cfg(target_os = "linux")]
+    if let Some(gid) = group {
+        assert_eq!(expected.gid(), gid.as_raw());
+    } else {
+        // A clone would pass the group check here but keep the source mtime.
+        assert_ne!(actual.modified().unwrap(), SystemTime::UNIX_EPOCH);
+    }
+    assert_eq!(actual.gid(), expected.gid());
+    assert_eq!(actual.mode(), expected.mode());
+    #[cfg(target_os = "macos")]
+    {
+        let acl = |path| {
+            let listing = success(
+                std::process::Command::new("ls")
+                    .arg("-le")
+                    .arg(path)
+                    .output()
+                    .unwrap(),
+            );
+            listing.lines().skip(1).collect::<String>()
+        };
+        let inherited = acl(native);
+        assert!(inherited.contains("inherited"), "{inherited}");
+        assert_eq!(acl(edit), inherited);
+    }
+}
+
+#[test]
+fn tracked_files_use_git_permissions_and_leave_source_attributes_behind() {
+    let sample = project(&[("plain", "text"), ("tool", "executable"), ("local", "data")]);
+    let source = &sample.repo;
+    fs::set_permissions(source.join("tool"), fs::Permissions::from_mode(0o755)).unwrap();
+    git(source, &["add", "tool"]);
+    git(
+        source,
+        &[
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "make executable",
+        ],
+    );
+    xattr::set(source.join("local"), "user.warm-test", b"private").unwrap();
+    let root = sample.root.path();
+    for (program, path) in [("git", "native"), (env!("CARGO_BIN_EXE_warm"), "edit")] {
+        fs::create_dir(root.join(path)).unwrap();
+        success(
+            git_environment::command("sh")
+                .current_dir(source)
+                .args([
+                    "-c",
+                    r#"umask 077; exec "$@""#,
+                    "sh",
+                    program,
+                    "worktree",
+                    "add",
+                    &format!("../{path}"),
+                    "HEAD",
+                ])
+                .output()
+                .unwrap(),
+        );
+    }
+    for name in ["plain", "tool", "local"] {
+        let native = root.join("native").join(name);
+        let edit = root.join("edit").join(name);
+        assert_eq!(
+            fs::metadata(&edit).unwrap().mode(),
+            fs::metadata(&native).unwrap().mode(),
+            "{name}"
+        );
+        assert_eq!(fs::read(&edit).unwrap(), fs::read(native).unwrap());
+        assert_eq!(xattr::get(&edit, "user.warm-test").unwrap(), None);
+    }
+    assert_eq!(
+        xattr::get(source.join("local"), "user.warm-test")
+            .unwrap()
+            .unwrap(),
+        b"private"
+    );
+}
+
+#[test]
+fn configured_checkout_hooks_can_fail_and_report_diagnostics() {
+    let sample = project(&[("file", "checked out")]);
+    git(
+        &sample.repo,
+        &["config", "hook.verify.event", "post-checkout"],
+    );
+    git(
+        &sample.repo,
+        &[
+            "config",
+            "hook.verify.command",
+            "cat file >> ran; echo rejected >&2; false",
+        ],
+    );
+    let result = sample
+        .cmd()
+        .args(["worktree", "add", "../edit"])
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("rejected"));
+    assert_eq!(
+        fs::read_to_string(sample.root.path().join("edit/ran")).unwrap(),
+        "checked out"
+    );
+}
+
+#[test]
+fn conditional_line_endings_match_a_native_checkout_of_the_same_branch() {
+    let sample = project(&[("file", "one\ntwo\n")]);
+    let source = &sample.repo;
+    fs::write(
+        source.join(".git/windows.config"),
+        "[core]\nautocrlf = true\n",
+    )
+    .unwrap();
+    git(
+        source,
+        &[
+            "config",
+            "includeIf.onbranch:windows.path",
+            "windows.config",
+        ],
+    );
+    git(source, &["branch", "windows"]);
+    git(source, &["worktree", "add", "../native", "windows"]);
+    let expected = fs::read(sample.root.path().join("native/file")).unwrap();
+    assert_eq!(expected, b"one\r\ntwo\r\n");
+    git(source, &["worktree", "remove", "../native"]);
+    sample.warm(&["worktree", "add", "../edit", "windows"]);
+    assert_eq!(
+        fs::read(sample.root.path().join("edit/file")).unwrap(),
+        expected
+    );
+}
+
+#[test]
+fn checkout_accepts_non_utf8_index_paths_and_attribute_values() {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+    let sample = project(&[("file", "hello\n")]);
+    let source = &sample.repo;
+    fs::write(
+        source.join(".gitattributes"),
+        b"file text eol=crlf custom=\xff\n",
+    )
+    .unwrap();
+    git(source, &["add", ".gitattributes"]);
+    git(
+        source,
+        &[
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "set attributes",
+        ],
+    );
+    let raw_name = OsStr::from_bytes(b"invalid-\xff");
+    let blob = git(source, &["rev-parse", "HEAD:file"]);
+    success(
+        git_environment::command("git")
+            .current_dir(source)
+            .args([
+                "update-index",
+                "--add",
+                "--cacheinfo",
+                "100644",
+                blob.trim(),
+            ])
+            .arg(raw_name)
+            .output()
+            .unwrap(),
+    );
+    #[cfg(target_os = "linux")]
+    git(
+        source,
+        &[
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "add raw path",
+        ],
+    );
+    sample.warm(&["worktree", "add", "../edit"]);
+    let target = sample.root.path().join("edit");
+    #[cfg(target_os = "linux")]
+    assert_eq!(fs::read(target.join(raw_name)).unwrap(), b"hello\n");
+    assert_eq!(fs::read(target.join("file")).unwrap(), b"hello\r\n");
+    assert_eq!(git(&target, &["status", "--porcelain"]), "");
 }
 
 #[test]
