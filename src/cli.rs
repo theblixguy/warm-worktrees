@@ -4,6 +4,7 @@ mod catalogue;
 pub(crate) use build::{Build, Mode};
 pub(crate) use catalogue::catalogue;
 use clap::{Args, Command, Subcommand};
+use std::ffi::OsString;
 
 use crate::command::{CheckoutCommand, PoolCommand};
 use warm_core::Format;
@@ -14,7 +15,11 @@ use warm_core::Format;
 pub(crate) enum Action {
     #[command(about = "Run a command in a build checkout or your own worktree.")]
     Run(build::RunArgs),
-    #[command(subcommand, about = "Create a Git worktree with copy-on-write clones.")]
+    #[command(
+        subcommand,
+        about = "Create and manage Git worktrees.",
+        after_help = "Warm handles add and passes other worktree commands directly to Git."
+    )]
     Worktree(WorktreeCommand),
     #[command(about = "Show timings and reuse for the last build.")]
     Explain(OutputArgs),
@@ -91,12 +96,35 @@ impl OutputArgs {
     }
 }
 
+pub(crate) fn git_args(args: &[OsString]) -> Option<&[OsString]> {
+    match args {
+        [command, rest @ ..] if command == "git" => Some(rest),
+        [command, ..] if command == "clone" => Some(args),
+        [command, verb, ..]
+            if command == "worktree" && verb != "add" && verb != "-h" && verb != "--help" =>
+        {
+            Some(args)
+        }
+        _ => None,
+    }
+}
+
 /// Builds the command definitions shared by the argument parser and command catalogue.
 pub(crate) fn program() -> Command {
     Action::augment_subcommands(
         Command::new("warm")
             .version(env!("CARGO_PKG_VERSION"))
-            .disable_help_subcommand(true),
+            .disable_help_subcommand(true)
+            .subcommand(
+                Command::new("clone")
+                    .about("Clone a repository with Git.")
+                    .override_usage("warm clone [args...]"),
+            )
+            .subcommand(
+                Command::new("git")
+                    .about("Pass a command directly to Git.")
+                    .override_usage("warm git [args...]"),
+            ),
     )
 }
 

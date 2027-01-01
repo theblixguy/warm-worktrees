@@ -1,3 +1,5 @@
+#[path = "cli/git.rs"]
+mod git;
 #[path = "cli/review.rs"]
 mod review;
 mod support;
