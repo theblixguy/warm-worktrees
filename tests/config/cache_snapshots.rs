@@ -5,7 +5,7 @@ mod retirement;
 
 use super::{
     build, project,
-    support::{Sample, git, success},
+    support::{Sample, git, git_environment, success},
 };
 use serde_json::Value;
 use std::{
@@ -48,6 +48,38 @@ impl Drop for Pending {
         let _ = self.0.kill();
         let _ = self.0.wait();
     }
+}
+
+#[test]
+fn saving_a_deep_cache_fits_within_a_small_file_limit() {
+    let repo = project_with_cache();
+    let mut path = cache(&repo);
+    for _ in 0..8 {
+        for sibling in 0..16 {
+            fs::create_dir_all(path.join(sibling.to_string())).unwrap();
+        }
+        path.push("0");
+    }
+    put(&path, "object", "compiled");
+
+    success(
+        git_environment::command("sh")
+            .current_dir(&repo.repo)
+            .args([
+                "-ec",
+                r#"ulimit -n 64; exec "$1" cache save"#,
+                "sh",
+                env!("CARGO_BIN_EXE_warm"),
+            ])
+            .output()
+            .unwrap(),
+    );
+    fs::remove_dir_all(cache(&repo)).unwrap();
+    let edit = editing(&repo, "feature");
+    let restored = edit
+        .join(path.strip_prefix(&repo.repo).unwrap())
+        .join("object");
+    assert_eq!(fs::read(restored).unwrap(), b"compiled");
 }
 
 #[test]
