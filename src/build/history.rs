@@ -71,6 +71,8 @@ pub(crate) struct Reuse {
     pub(crate) reset_on_change: Vec<PathBuf>,
     pub(crate) preparation: Vec<Preparation>,
     pub(crate) restored_caches: Vec<PathBuf>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) compiler_inspection_error: Option<String>,
 }
 
 /// Records whether a preparation step needed to run and, if so, why.
@@ -301,6 +303,9 @@ fn explain(r: &Report) -> Result<()> {
     }
 
     if let Some(reuse) = &r.reuse {
+        if let Some(error) = &reuse.compiler_inspection_error {
+            row("Compiler settings", error);
+        }
         if !reuse.restored_caches.is_empty() {
             row("Restored cache", &paths(&reuse.restored_caches));
         }

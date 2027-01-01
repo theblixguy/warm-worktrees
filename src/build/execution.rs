@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{
     cli::Options,
-    config::{Config, Plan},
+    config::{CompilerInvocation, Config, Plan},
     mirror::{self, MirrorPolicy},
     pool::{LastSuccessfulBuild, Lease},
     process::{ManagedSignals, Output, Run},
@@ -122,7 +122,7 @@ impl Build<'_> {
             policy,
             outputs: self.config.outputs.clone(),
             inferred_retain: plan.inferred_retain,
-            typescript: plan.typescript,
+            typescript: plan.typescript.and_then(|build| build.recorded(checkout)),
             source: repo.source.clone(),
             commit: repo.head.clone().context("missing build revision")?,
             branch,
@@ -203,7 +203,6 @@ impl Build<'_> {
             CheckoutReuse::SameOutputPaths(last_build) => {
                 plan.resume(
                     repo,
-                    checkout,
                     &last_build.inferred_retain,
                     last_build.typescript.as_ref(),
                 )?;
@@ -243,6 +242,11 @@ impl Build<'_> {
                 retain: &managed,
                 include_ignored: &self.config.include_ignored,
                 previous_signature,
+                // A redirected build info file can suppress emission after we clear the outputs.
+                discard_ignored: plan
+                    .typescript
+                    .as_ref()
+                    .is_some_and(CompilerInvocation::missing_build_info),
                 keep_on_reset: &keep_on_reset,
                 reset_on_change: &plan.reset_on_change,
             },
@@ -280,12 +284,8 @@ impl Build<'_> {
         plan.prepare_with(repo, self.lease, &env, &mut reuse.preparation, |cmd| {
             Ok(prep.execute(cmd, Output::Preparation)?.code)
         })?;
-        reuse.restored_caches.extend(plan.inspect_compiler(
-            repo,
-            self.lease,
-            &env,
-            &reuse.preparation,
-        )?);
+        let restored = plan.inspect_compiler(repo, self.lease, &env, reuse)?;
+        reuse.restored_caches.extend(restored);
         reuse.retain.clone_from(&plan.retain);
         reuse.reset_on_change.clone_from(&plan.reset_on_change);
 

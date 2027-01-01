@@ -42,6 +42,7 @@ pub(crate) struct MirrorPolicy<'a> {
     pub(crate) include_ignored: &'a [PathBuf],
     /// The input signature of a reusable checkout, if available.
     pub(crate) previous_signature: Option<&'a str>,
+    pub(crate) discard_ignored: bool,
     /// Paths to keep when there is no reusable checkout signature.
     pub(crate) keep_on_reset: &'a [PathBuf],
     /// Cache paths to clear when the source inputs or commit change.
@@ -70,6 +71,13 @@ impl CheckoutSync {
     /// Returns the recorded version if the path was part of the mirrored inputs.
     pub(crate) fn input_version(&self, path: &Path) -> Option<&PathVersion> {
         self.records.get(path)
+    }
+}
+
+pub(crate) fn file_identity(path: &Path) -> Result<String> {
+    match file_key(path)? {
+        Some(key) => Ok(key.as_str().to_owned()),
+        None => Ok(version::file_version(path)?.to_string()),
     }
 }
 
@@ -123,7 +131,7 @@ pub(crate) fn sync(
     }
 
     let same_inputs = policy.previous_signature == Some(signature.as_str());
-    let reused_ignored = same_inputs.then_some(policy.include_ignored);
+    let reused_ignored = (same_inputs && !policy.discard_ignored).then_some(policy.include_ignored);
     let mut kept_paths =
         cleanup::clean_checkout(&repo.source, checkout, &inventory, policy, reused_ignored)?;
 
