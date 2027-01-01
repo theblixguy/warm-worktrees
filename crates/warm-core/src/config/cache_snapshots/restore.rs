@@ -38,25 +38,10 @@ impl Config {
 }
 
 impl Plan<'_> {
-    /// Returns the profile-selected cache paths restored into this checkout.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if Warm cannot lock the cache snapshot store or the filesystem cannot clone the
-    /// caches.
-    pub(crate) fn restore_inferred(&self, repo: &Repo, checkout: &Path) -> Result<Vec<PathBuf>> {
-        self.inferred.restore(repo, checkout)
-    }
-
-    /// Restores missing cache paths explicitly requested by the project and returns the paths
-    /// installed.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if a requested path overlaps tracked files or the store cannot supply a
-    /// clone on this filesystem.
-    pub(crate) fn restore_explicit(&self, repo: &Repo, checkout: &Path) -> Result<Vec<PathBuf>> {
-        self.explicit.restore(repo, checkout)
+    pub(crate) fn restore_build_caches(&self) -> Result<Vec<PathBuf>> {
+        let mut restored = self.inferred.restore(self.repo, self.checkout)?;
+        restored.extend(self.explicit.restore(self.repo, self.checkout)?);
+        Ok(restored)
     }
 }
 

@@ -175,13 +175,13 @@ impl Build<'_> {
             }
             _ => CheckoutReuse::Fresh,
         };
-        let (sync, mut restored_caches, mut restore_ms) =
-            self.synchronise(&mut tools, &mut plan, &reuse, source)?;
-        if previous.is_none() {
-            let start = Instant::now();
-            restored_caches.extend(plan.restore_explicit(repo, checkout)?);
-            restore_ms += ms(start.elapsed());
-        }
+        let sync = self.synchronise(&mut tools, &mut plan, &reuse, source)?;
+        let mut restore_ms = 0.0;
+        let restored_caches = if previous.is_none() {
+            timed(&mut restore_ms, || plan.restore_build_caches())?
+        } else {
+            Vec::new()
+        };
 
         let previous_ref = previous.map(|(last_build, _)| {
             last_build
@@ -205,7 +205,7 @@ impl Build<'_> {
         plan: &mut Plan<'_>,
         reuse: &CheckoutReuse<'_>,
         source: SourceFiles<'_>,
-    ) -> Result<(mirror::CheckoutSync, Vec<PathBuf>, f64)> {
+    ) -> Result<mirror::CheckoutSync> {
         let repo = self.repo;
         let checkout = &self.lease.path;
         let mut keep_on_reset = Vec::new();
@@ -233,21 +233,7 @@ impl Build<'_> {
             }
         };
 
-        let start = Instant::now();
-        let restored_caches = if self.lease.created {
-            plan.restore_inferred(repo, checkout)?
-        } else {
-            Vec::new()
-        };
-        let restore_ms = ms(start.elapsed());
-        keep_on_reset.extend_from_slice(&restored_caches);
-
         let managed = [plan.retain.as_slice(), plan.reset_on_change.as_slice()].concat();
-        let source = if self.lease.created {
-            SourceFiles::new(&repo.source)
-        } else {
-            source
-        };
         let sync = mirror::sync(
             repo,
             self.lease,
@@ -262,7 +248,7 @@ impl Build<'_> {
             },
         )?;
         self.check_queued_settings(Config::load_mirrored(repo, checkout)?)?;
-        Ok((sync, restored_caches, restore_ms))
+        Ok(sync)
     }
 
     fn check_queued_settings(&self, mut current: Config) -> Result<()> {

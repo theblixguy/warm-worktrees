@@ -1,7 +1,84 @@
 use super::{
     Pending, build, cache, checkout, lock_checkout, project, publish, put, success, wait_for,
 };
+use serde_json::{Value, json};
 use std::fs;
+
+#[test]
+fn retry_restores_only_the_profile_products_from_the_last_successful_build() {
+    let repo = project(
+        r#"{
+            poolSize: 1,
+            profiles: [{
+                executable: "sh",
+                caches: [{directory: "cache", copyToNewCheckouts: ["objects"]}]
+            }]
+        }"#,
+    );
+    build(
+        &repo,
+        &[
+            "sh",
+            "-ec",
+            "mkdir -p cache/objects; echo complete > cache/objects/value; touch cache/local",
+        ],
+    );
+    let original = checkout(&repo);
+    let failed = repo
+        .cmd()
+        .args([
+            "run",
+            "--",
+            "sh",
+            "-ec",
+            "echo broken > cache/objects/value; touch cache/partial; exit 42",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(failed.status.code(), Some(42));
+
+    put(&cache(&repo), "objects/value", "caller");
+    let value = build(
+        &repo,
+        &[
+            "sh",
+            "-ec",
+            "test ! -e cache/partial; test ! -e cache/local; cat cache/objects/value",
+        ],
+    );
+    assert_eq!(value, "complete\n");
+    let report: Value = serde_json::from_str(&repo.warm(&["explain", "--json"])).unwrap();
+    assert_eq!(report["checkout"], json!(original));
+    assert_eq!(report["createdCheckout"], false);
+    assert_eq!(report["reuse"]["restoredCaches"], json!(["cache/objects"]));
+}
+
+#[test]
+fn a_changed_build_environment_skips_profile_cache_restoration() {
+    let mut config = json!({
+        "poolSize": 1,
+        "env": {"MODE": "debug"},
+        "profiles": [{
+            "executable": "sh",
+            "caches": [{"directory": "cache", "copyToNewCheckouts": true}]
+        }]
+    });
+    let repo = project(&config);
+    let original = publish(&repo, "debug");
+
+    config["env"]["MODE"] = json!("release");
+    fs::write(repo.repo.join("warm.json5"), config.to_string()).unwrap();
+    let output = build(
+        &repo,
+        &[
+            "sh",
+            "-ec",
+            r#"echo "$MODE"; if [ -e cache/result ]; then cat cache/result; fi"#,
+        ],
+    );
+    assert_eq!(checkout(&repo), original);
+    assert_eq!(output, "release\n");
+}
 
 #[test]
 fn profile_caches_can_restore_safe_entries_independently() {
