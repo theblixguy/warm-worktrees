@@ -221,6 +221,25 @@ Free space can drop below the target during a build. You can [preview the cleanu
 
 ## Keep a worktree open in your editor
 
+### Choose a path for a new worktree
+
+You can use `warm worktree add` to create a Git worktree and build directly in it.
+
+Choose a path outside your worktree on the same volume. The parent directory must exist and the filesystem must support copy-on-write clones. For example, you can create `../search` on a new branch.
+
+```sh
+warm worktree add -b feature/search ../search
+cd ../search
+```
+
+For an existing branch, use `warm worktree add ../search feature/search`.
+
+If both worktrees list a cache under [`copyToNewCheckouts`](#start-a-new-checkout-with-an-existing-cache), Warm can copy it into the new worktree. Git shows the copied files as untracked unless the new worktree ignores them. Choose caches that work at a different path. For example, copying TypeScript's entire `dist` directory can bring back JavaScript for deleted sources.
+
+If Warm fails after Git registers the worktree, the worktree and branch remain in place. Check `git worktree list` and inspect the checkout before using it. When you're finished, run `git worktree remove ../search` from the original worktree.
+
+### Reuse a managed editing worktree
+
 To start editing on a new branch at the current commit, use `cd` with the path returned by `warm acquire`.
 
 ```sh
