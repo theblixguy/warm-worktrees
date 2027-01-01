@@ -9,7 +9,7 @@ mod settings;
 use anyhow::Result;
 use compiler::{Identity, Installation};
 use outputs::Outputs;
-use project::Project;
+use project::{ConfigFiles, Project};
 use serde::{Deserialize, Serialize};
 use serde_json::value::{RawValue, to_raw_value};
 use std::collections::BTreeMap;
@@ -34,6 +34,8 @@ struct CompilerInvocation {
     compiler_key: Option<String>,
     #[serde(default)]
     origin: Origin,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    output_key: Option<String>,
     state: Outputs,
 }
 
@@ -41,195 +43,102 @@ struct CompilerInvocation {
 #[serde(rename_all = "camelCase")]
 enum Origin {
     #[default]
-    Verified,
+    #[serde(rename = "verified")]
+    Inspected,
     Declared,
     CleanupOnly,
 }
 
+#[derive(Default)]
 struct TypeScript {
-    previous: Option<CompilerInvocation>,
+    saved: Option<CompilerInvocation>,
+    observe_outputs: bool,
 }
 
 impl ToolState for TypeScript {
     fn resume(&mut self, plan: &mut Plan<'_>) -> Result<()> {
-        let Some(mut saved) = self.previous.take() else {
+        let Some(saved) = &mut self.saved else {
             return Ok(());
         };
-        if plan.compiler() == Some(COMPILER.name) {
-            let exact = saved.invocation == invocation(plan)?;
-            let cwd = plan.subdir()?;
-            if !exact && (saved.project.is_none() || !saved.same_directory(cwd)) {
-                return Ok(());
-            }
-            if !saved.state.eligible(plan)? {
-                return Ok(());
-            }
-            if exact && saved.origin != Origin::CleanupOnly {
-                saved.state.apply(plan)?;
-            }
-        } else {
-            saved.invalidate_outputs();
+        if plan.compiler() != Some(COMPILER.name) {
+            saved.origin = Origin::CleanupOnly;
+            return Ok(());
+        }
+        if !saved.state.eligible(plan)? {
+            self.saved = None;
+            return Ok(());
         }
         if saved.missing_build_info() {
-            // A redirected build info file can suppress emission after we clear the outputs.
+            // Keep the known directories for selective cleanup. A redirected build info
+            // file elsewhere can suppress emission after we remove the old products.
+            saved.state.apply(plan)?;
             plan.discard_ignored();
+        } else if saved.invocation == invocation(plan)? && saved.origin != Origin::CleanupOnly {
+            saved.state.apply(plan)?;
         }
-        self.previous = Some(saved);
         Ok(())
     }
 
     fn inspect(&mut self, plan: &mut Plan<'_>, input: Inspection<'_>) -> Result<InspectionResult> {
-        let Inspection {
-            checkout,
-            env,
-            sync,
-            prepared,
-            ..
-        } = input;
+        let checkout = input.checkout;
         let cwd = checkout.join(plan.subdir()?);
-        let Some((project, compiler)) = Self::typescript_command(plan, &cwd, checkout, env) else {
-            if let Some(saved) = &mut self.previous {
-                saved.invalidate_outputs();
+        let Some((project, compiler)) = Self::typescript_command(plan, &cwd, checkout, input.env)
+        else {
+            if let Some(saved) = &mut self.saved {
+                saved.origin = Origin::CleanupOnly;
             }
             return Ok(InspectionResult::Skipped);
         };
 
         let path = project.path.strip_prefix(checkout)?;
-        let previous = self.previous.take();
-        let mut previous =
-            previous.filter(|saved| saved.project.as_ref().is_none_or(|p| p == path));
-
-        if !prepared
-            && sync.same_inputs()
-            && let Some(identity) = &compiler.identity
+        let invocation = invocation(plan)?;
+        self.saved
+            .take_if(|old| old.project.as_deref().is_some_and(|p| p != path));
+        if let Some(saved) = &self.saved
+            && saved.can_reuse(&invocation, &compiler, &input)
         {
-            let invocation = invocation(plan)?;
-            if let Some(saved) =
-                previous.take_if(|saved| saved.can_reuse(&invocation, identity, checkout))
-            {
-                self.use_compiler_settings(plan, saved)?;
-                return Ok(InspectionResult::Reused);
-            }
+            saved.prepare(plan, &input, Some(saved))?;
+            return Ok(InspectionResult::Reused);
         }
 
-        let inspect::Inspection { settings, identity } =
-            compiler.inspect(&cwd, &plan.command()[1..], env);
-        let (settings, outcome) = match settings {
-            Ok(settings) => (Some(settings), InspectionResult::Inspected),
-            Err(error) => (None, InspectionResult::Failed(format!("{error:#}"))),
+        let inspection = compiler.inspect(&cwd, &plan.command()[1..], input.env);
+        let outcome = match &inspection.settings {
+            Ok(_) => InspectionResult::Inspected,
+            Err(error) => InspectionResult::Failed(format!("{error:#}")),
         };
-        self.prepare_outputs(plan, &input, project, settings, identity, previous)?;
+        self.observe_outputs = inspection.settings.is_err();
+        self.prepare_outputs(plan, &input, &cwd, project, invocation, inspection)?;
         Ok(outcome)
     }
 
     fn record(self: Box<Self>, checkout: &Path) -> Result<Option<Box<RawValue>>> {
-        Ok(self
-            .previous
-            .and_then(|inv| inv.recorded(checkout))
-            .as_ref()
-            .map(to_raw_value)
-            .transpose()?)
+        let Some(mut current) = self.saved else {
+            return Ok(None);
+        };
+        if self.observe_outputs && current.origin == Origin::CleanupOnly {
+            current.state.retain_observed(checkout);
+            if current.state.paths().next().is_none() {
+                return Ok(None);
+            }
+        } else if current.origin != Origin::CleanupOnly {
+            current.output_key = current.state.build_info_key(checkout);
+        }
+        Ok(Some(to_raw_value(&current)?))
     }
 }
 
 impl TypeScript {
     fn load(state: Option<&RawValue>) -> Result<Box<dyn ToolState>> {
-        let previous = state
+        let saved = state
             .map(|raw| serde_json::from_str::<CompilerInvocation>(raw.get()))
             .transpose()?;
-        if let Some(saved) = &previous {
+        if let Some(saved) = &saved {
             saved.validate()?;
         }
-        Ok(Box::new(Self { previous }))
-    }
-
-    fn prepare_outputs(
-        &mut self,
-        plan: &mut Plan<'_>,
-        input: &Inspection<'_>,
-        project: Project,
-        settings: Option<serde_json::Value>,
-        identity: Option<Identity>,
-        previous: Option<CompilerInvocation>,
-    ) -> Result<()> {
-        let checkout = input.checkout;
-        let cwd = checkout.join(plan.subdir()?);
-        let invocation = invocation(plan)?;
-        let path = project.path.strip_prefix(checkout)?.to_owned();
-        let same_target = previous.as_ref().is_some_and(|old| {
-            old.invocation == invocation || old.same_destinations(&project, &cwd, checkout)
-        });
-        let inspected = settings.is_some();
-        let Some((state, configs)) = project.outputs(checkout, settings, identity.as_ref()) else {
-            return self.clear_previous_outputs(plan, previous.filter(|_| same_target));
-        };
-        if !state.eligible(plan)? {
-            return self
-                .clear_previous_outputs(plan, previous.filter(|_| same_target && !inspected));
-        }
-
-        let known = previous.as_ref().and_then(CompilerInvocation::verified_key);
-        let verified = || {
-            identity
-                .as_ref()
-                .filter(|id| known == Some(id.key.as_str()) || id.matches_release())
-        };
-        let origin = if inspected {
-            Origin::Verified
-        } else if verified().is_some() {
-            Origin::Declared
-        } else {
-            if same_target
-                && previous
-                    .as_ref()
-                    .is_some_and(|old| !old.state.output_directories.is_empty())
-            {
-                return self.clear_previous_outputs(plan, previous);
-            }
-            Origin::CleanupOnly
-        };
-
-        let compiler_key = if inspected
-            && !input.prepared
-            && configs
-                .as_ref()
-                .is_some_and(|files| files.has_fixed_inputs(checkout, input.sync))
-        {
-            verified().map(|id| id.key.clone())
-        } else {
-            None
-        };
-        let config_key = configs
-            .zip(identity)
-            .and_then(|(files, identity)| files.key(checkout, &state, &identity.key));
-        let current = CompilerInvocation {
-            invocation,
-            project: Some(path),
-            config_key,
-            compiler_key,
-            state,
-            origin,
-        };
-        self.prepare_compiler_outputs(plan, input, current, previous.as_ref())
-    }
-
-    fn prepare_compiler_outputs(
-        &mut self,
-        plan: &mut Plan<'_>,
-        input: &Inspection<'_>,
-        current: CompilerInvocation,
-        previous: Option<&CompilerInvocation>,
-    ) -> Result<()> {
-        current.prepare(plan, input, previous)?;
-        if current.origin == Origin::CleanupOnly {
-            // A wrapper can redirect the build. Only claim paths the command populates.
-            if current.state.vacant(input.checkout) {
-                self.previous = Some(current);
-            }
-            return Ok(());
-        }
-        current.state.apply(plan)?;
-        self.use_compiler_settings(plan, current)
+        Ok(Box::new(Self {
+            saved,
+            ..Self::default()
+        }))
     }
 
     fn typescript_command(
@@ -243,40 +152,145 @@ impl TypeScript {
         Some((project, compiler))
     }
 
+    fn prepare_outputs(
+        &mut self,
+        plan: &mut Plan<'_>,
+        input: &Inspection<'_>,
+        cwd: &Path,
+        project: Project,
+        invocation: String,
+        inspection: inspect::Inspection,
+    ) -> Result<()> {
+        let checkout = input.checkout;
+        let path = project.path.strip_prefix(checkout)?.to_owned();
+        let previous = self.saved.take();
+        let same_target = previous.as_ref().is_some_and(|old| {
+            old.invocation == invocation || old.same_destinations(&project, cwd, checkout)
+        });
+        let inspect::Inspection { settings, identity } = inspection;
+        let inspected = settings.is_ok();
+        let Some((state, configs)) = project.outputs(checkout, settings.ok(), identity.as_ref())
+        else {
+            return self.clear_previous_outputs(plan, previous.filter(|_| same_target));
+        };
+        if !state.eligible(plan)? {
+            return self
+                .clear_previous_outputs(plan, previous.filter(|_| same_target && !inspected));
+        }
+
+        let known = previous.as_ref().and_then(CompilerInvocation::verified_key);
+        let (origin, compiler_key) = if inspected {
+            let key = identity
+                .as_ref()
+                .and_then(|id| id.reuse_key(input, configs.as_ref(), known));
+            (Origin::Inspected, key)
+        } else if identity.as_ref().is_some_and(|id| id.verified(known)) {
+            (Origin::Declared, None)
+        } else if same_target
+            && previous
+                .as_ref()
+                .is_some_and(|old| !old.state.output_directories.is_empty())
+        {
+            return self.clear_previous_outputs(plan, previous);
+        } else {
+            (Origin::CleanupOnly, None)
+        };
+
+        let config_key = configs
+            .zip(identity)
+            .and_then(|(files, identity)| files.key(checkout, &state, &identity.key));
+        let current = CompilerInvocation {
+            invocation,
+            project: Some(path),
+            config_key,
+            compiler_key,
+            output_key: None,
+            state,
+            origin,
+        };
+        current.prepare(plan, input, previous.as_ref())?;
+        self.saved = Some(current);
+        Ok(())
+    }
+
     fn clear_previous_outputs(
         &mut self,
-        plan: &Plan<'_>,
+        plan: &mut Plan<'_>,
         previous: Option<CompilerInvocation>,
     ) -> Result<()> {
         if let Some(mut saved) = previous {
             saved.state.clear(plan)?;
+            plan.track_outputs(&saved.state.output_directories)?;
             saved.origin = Origin::CleanupOnly;
-            self.previous = Some(saved);
+            self.saved = Some(saved);
         }
-        Ok(())
-    }
-
-    fn use_compiler_settings(
-        &mut self,
-        plan: &mut Plan<'_>,
-        current: CompilerInvocation,
-    ) -> Result<()> {
-        if current.state.no_emit && current.origin == Origin::Verified {
-            plan.snapshot(
-                "typescript:noEmit",
-                &current.state.options_key,
-                current.state.build_info.iter().cloned().collect(),
-            )?;
-        }
-        self.previous = Some(current);
         Ok(())
     }
 }
+
+impl Identity {
+    fn reuse_key(
+        &self,
+        input: &Inspection<'_>,
+        configs: Option<&ConfigFiles>,
+        known: Option<&str>,
+    ) -> Option<String> {
+        if input.prepared || !configs?.has_fixed_inputs(input.checkout, input.sync) {
+            return None;
+        }
+        self.verified(known).then(|| self.key.clone())
+    }
+
+    fn verified(&self, known: Option<&str>) -> bool {
+        known == Some(self.key.as_str()) || self.matches_release()
+    }
+}
+
 impl CompilerInvocation {
-    fn invalidate_outputs(&mut self) {
-        // Another command can remove an output and leave the build info intact.
-        self.origin = Origin::CleanupOnly;
-        self.state.output_directories.clear();
+    fn prepare(
+        &self,
+        plan: &mut Plan<'_>,
+        input: &Inspection<'_>,
+        previous: Option<&Self>,
+    ) -> Result<()> {
+        let state = &self.state;
+        if let Some(old) = previous
+            && old.invocation == self.invocation
+            && old.state.output_directories != state.output_directories
+        {
+            old.state.clear(plan)?;
+        }
+        let compatible = previous.filter(|old| old.compatible_with(self));
+        if compatible.is_none() || input.prepared && !state.no_emit {
+            let recorded = state.clear_products(plan)?;
+            if self.origin != Origin::CleanupOnly
+                || recorded
+                || previous.is_some_and(|old| old.state.build_info == state.build_info)
+            {
+                state.clear_build_info(plan)?;
+            }
+        }
+        if !state.no_emit {
+            let intact = plan.track_outputs(&state.output_directories)?;
+            if let Some(old) = compatible
+                && (!intact
+                    || old.output_key.is_none()
+                    || old.output_key != state.build_info_key(input.checkout))
+            {
+                state.clear_build_info(plan)?;
+            }
+        }
+        if self.origin != Origin::CleanupOnly {
+            state.apply(plan)?;
+        }
+        if state.no_emit && self.origin == Origin::Inspected {
+            plan.snapshot(
+                "typescript:noEmit",
+                &state.options_key,
+                state.build_info.iter().cloned().collect(),
+            )?;
+        }
+        Ok(())
     }
 
     fn validate(&self) -> Result<()> {
@@ -284,6 +298,7 @@ impl CompilerInvocation {
             self.config_key
                 .iter()
                 .chain(&self.compiler_key)
+                .chain(&self.output_key)
                 .chain(std::iter::once(&self.state.options_key))
                 .all(|key| warm_core::mirror::is_sha256_digest(key)),
             "Invalid TypeScript options digest"
@@ -301,72 +316,41 @@ impl CompilerInvocation {
         Ok(())
     }
 
-    fn same_directory(&self, cwd: &Path) -> bool {
-        serde_json::from_str::<(PathBuf, serde::de::IgnoredAny)>(&self.invocation)
-            .is_ok_and(|(directory, _)| directory == cwd)
-    }
-
     fn same_destinations(&self, project: &Project, cwd: &Path, checkout: &Path) -> bool {
-        let Ok((_, command)) =
-            serde_json::from_str::<(serde::de::IgnoredAny, Vec<String>)>(&self.invocation)
+        let Ok((directory, command)) =
+            serde_json::from_str::<(PathBuf, Vec<String>)>(&self.invocation)
         else {
             return false;
         };
+        if checkout.join(directory) != cwd {
+            return false;
+        }
         command
             .get(1..)
             .and_then(|args| Project::resolve(cwd, checkout, args))
             .is_some_and(|old| old.same_destinations(project))
     }
 
-    fn recorded(mut self, checkout: &Path) -> Option<Self> {
-        if self.origin == Origin::CleanupOnly {
-            self.state.retain_observed(checkout);
-            self.state.paths().next()?;
-        }
-        Some(self)
-    }
-
     fn missing_build_info(&self) -> bool {
         self.state.build_info.is_none()
     }
 
-    fn can_reuse(&self, invocation: &str, identity: &Identity, checkout: &Path) -> bool {
-        self.invocation == invocation
+    fn can_reuse(&self, invocation: &str, compiler: &Installation, input: &Inspection<'_>) -> bool {
+        let Some(identity) = &compiler.identity else {
+            return false;
+        };
+        !input.prepared
+            && input.sync.same_inputs()
+            && self.invocation == invocation
             && self.verified_key() == Some(identity.key.as_str())
-            && self.state.exists(checkout)
+            && self.state.exists(input.checkout)
     }
 
     fn verified_key(&self) -> Option<&str> {
         match self.origin {
-            Origin::Verified => self.compiler_key.as_deref(),
+            Origin::Inspected => self.compiler_key.as_deref(),
             Origin::Declared | Origin::CleanupOnly => None,
         }
-    }
-
-    fn prepare(
-        &self,
-        plan: &Plan<'_>,
-        input: &Inspection<'_>,
-        previous: Option<&Self>,
-    ) -> Result<()> {
-        let checkout = input.checkout;
-        let compatible = previous.is_some_and(|old| old.compatible_with(self));
-        if !compatible && let Some(old) = previous {
-            if old.invocation == self.invocation {
-                old.state.clear(plan)?;
-            } else {
-                old.state.clear_shared(plan, &self.state)?;
-            }
-        }
-        if self.origin == Origin::CleanupOnly {
-            return Ok(());
-        }
-        if !self.state.no_emit && input.prepared {
-            self.state.clear(plan)?;
-        } else if !compatible || !self.state.exists(checkout) {
-            self.state.clear_build_info(plan)?;
-        }
-        Ok(())
     }
 
     fn compatible_with(&self, current: &Self) -> bool {
@@ -376,7 +360,7 @@ impl CompilerInvocation {
             && self.state.build_info == current.state.build_info
             && self.state.output_directories == current.state.output_directories
             && match (self.origin, current.origin) {
-                (Origin::Verified, Origin::Verified) => {
+                (Origin::Inspected, Origin::Inspected) => {
                     self.state.options_key == current.state.options_key
                 }
                 _ => {

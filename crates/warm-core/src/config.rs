@@ -1,6 +1,7 @@
 mod arguments;
 mod cache_snapshots;
 mod environment;
+mod output;
 pub mod paths;
 mod preference;
 mod prepare;
@@ -8,6 +9,7 @@ mod profile;
 mod tool;
 #[cfg(test)]
 mod tool_tests;
+pub(crate) use output::output_manifest_path;
 pub use tool::{Inspection, InspectionResult, Output, ToolState};
 pub(crate) use tool::{SavedTool, Tools};
 
@@ -65,6 +67,7 @@ pub struct Plan<'config> {
     checkout: &'config Path,
     repo: &'config Repo,
     approved: BTreeSet<PathBuf>,
+    products: output::Products,
     pub(crate) discard_ignored: bool,
     pub(crate) profile: Option<String>,
     pub(crate) remarks: Option<Remarks>,
@@ -258,6 +261,7 @@ impl Config {
             checkout,
             repo,
             approved: BTreeSet::new(),
+            products: output::Products::default(),
             discard_ignored: false,
             profile: profile.map(|p| p.executable.clone()),
             remarks: profile.and_then(|p| p.remarks.clone()),

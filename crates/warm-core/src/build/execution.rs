@@ -126,6 +126,7 @@ impl Build<'_> {
             signature: sync.signature,
             policy,
             outputs: self.config.outputs.clone(),
+            has_output_manifest: Some(plan.save_outputs(&self.lease.id)?),
             inferred_retain: plan.inferred_retain,
             source: repo.source.clone(),
             commit: repo.head.clone().context("missing build revision")?,
@@ -157,8 +158,17 @@ impl Build<'_> {
         let reuse = match &mut previous {
             Some((last, saved)) if last.policy == policy => {
                 if last.outputs == self.config.outputs {
-                    tools = std::mem::take(saved);
-                    CheckoutReuse::SameOutputPaths(last)
+                    let complete = match last.has_output_manifest {
+                        Some(true) => plan.load_outputs(&self.lease.id)?,
+                        Some(false) => true,
+                        None => saved.is_empty(),
+                    };
+                    if complete {
+                        tools = std::mem::take(saved);
+                        CheckoutReuse::SameOutputPaths(last)
+                    } else {
+                        CheckoutReuse::Fresh
+                    }
                 } else {
                     CheckoutReuse::ChangedOutputPaths(&last.outputs)
                 }

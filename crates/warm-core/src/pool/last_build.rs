@@ -23,6 +23,7 @@ pub(crate) struct LastSuccessfulBuild {
     pub(crate) policy: String,
     #[serde(default)]
     pub(crate) outputs: Vec<PathBuf>,
+    pub(crate) has_output_manifest: Option<bool>,
     pub(crate) inferred_retain: Vec<PathBuf>,
     pub(crate) source: PathBuf,
     pub(crate) commit: CommitId,
@@ -128,6 +129,7 @@ fn a_tool_named_commit_cannot_replace_the_git_revision() {
         signature: "b".repeat(64),
         policy: String::new(),
         outputs: Vec::new(),
+        has_output_manifest: Some(false),
         inferred_retain: Vec::new(),
         source: directory.path().to_owned(),
         commit: commit.parse().unwrap(),

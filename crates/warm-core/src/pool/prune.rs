@@ -263,6 +263,7 @@ fn remove_build(repo: &Repo, id: &BuildCheckoutId, deadline: Option<Instant>) ->
     crate::mirror::clear_export_staging(repo, &path)?;
     for path in [
         crate::mirror::manifest_path(repo, id),
+        crate::config::output_manifest_path(repo, id),
         crate::config::preparation_state_path(repo, id),
         super::LastSuccessfulBuild::path(repo, id),
         repo.state.join(format!("{id}.job")),
