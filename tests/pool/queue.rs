@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs, mem::DropGuard, path::Path, process::Output};
 
 use super::{Project, Running, success, wait_until};
 
@@ -28,17 +28,11 @@ fn changed_settings_while_queued_defer_preparation_until_retry() {
     let config = project.root.join("warm.json5");
     fs::write(&config, settings("old")).unwrap();
 
-    let lock = fs::File::open(project.state("build-1.lock")).unwrap();
-    lock.lock().unwrap();
+    let args = ["run", "--", "printenv", "VARIANT"];
+    let result = run_with_queued_change(&project, &project.root, &args, || {
+        fs::write(&config, settings("new")).unwrap();
+    });
 
-    let args = ["run", "--wait", "15", "--", "printenv", "VARIANT"];
-    let child = project.spawn(&project.root, &args);
-
-    wait_until(|| project.queued().len() == 1);
-    fs::write(&config, settings("new")).unwrap();
-    drop(lock);
-
-    let result = child.wait_with_output().unwrap();
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("settings changed"));
     assert!(!prepared.exists());
@@ -56,30 +50,15 @@ fn redirected_source_checkout_refuses_queued_build() {
 
     let other = Project::new("other");
     let marker = project.dir.path().join("ran");
-    let lock = fs::File::open(project.state("build-1.lock")).unwrap();
-    lock.lock().unwrap();
+    let redirect = project.dir.path().join("redirect");
+    let gitdir = other.root.join(".git");
+    fs::write(&redirect, format!("gitdir: {}\n", gitdir.display())).unwrap();
 
-    let child = project.spawn(
-        &source,
-        &[
-            "run",
-            "--wait",
-            "15",
-            "--",
-            "touch",
-            marker.to_str().unwrap(),
-        ],
-    );
+    let args = ["run", "--", "touch", marker.to_str().unwrap()];
+    let result = run_with_queued_change(&project, &source, &args, || {
+        fs::rename(redirect, source.join(".git")).unwrap();
+    });
 
-    wait_until(|| project.queued().len() == 1);
-    fs::write(
-        source.join(".git"),
-        format!("gitdir: {}\n", other.root.join(".git").display()),
-    )
-    .unwrap();
-    drop(lock);
-
-    let result = child.wait_with_output().unwrap();
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("managed worktree"));
     assert!(!marker.exists());
@@ -131,19 +110,15 @@ fn removing_a_queued_output_preserves_only_explicit_requests() {
         let config = project.root.join("warm.json5");
         fs::write(&config, "{poolSize: 1, outputs: ['product']}").unwrap();
 
-        let lock = fs::File::open(project.state("build-1.lock")).unwrap();
-        lock.lock().unwrap();
-        let mut args = vec!["run", "--wait", "15"];
+        let mut args = vec!["run"];
         if explicit {
             args.extend(["--output", "product"]);
         }
         args.extend(["--", "sh", "-c", "echo started; echo built > product"]);
-        let child = project.spawn(&project.root, &args);
-        wait_until(|| project.queued().len() == 1);
-        fs::write(config, "{poolSize: 1}").unwrap();
-        drop(lock);
+        let result = run_with_queued_change(&project, &project.root, &args, || {
+            fs::write(config, "{poolSize: 1}").unwrap();
+        });
 
-        let result = child.wait_with_output().unwrap();
         let product = project.root.join("product");
         if explicit {
             success(result);
@@ -155,4 +130,26 @@ fn removing_a_queued_output_preserves_only_explicit_requests() {
             assert!(!product.exists());
         }
     }
+}
+
+#[track_caller]
+fn run_with_queued_change(
+    project: &Project,
+    source: &Path,
+    args: &[&str],
+    change: impl FnOnce(),
+) -> Output {
+    let lock = fs::File::open(project.state("build-1.lock")).unwrap();
+    lock.lock().unwrap();
+    let mut child = DropGuard::new(project.spawn(source, args), |mut child| {
+        let _ = child.kill();
+        let _ = child.wait();
+    });
+
+    wait_until(|| matches!(&project.queued()[..], [job] if job["pid"] == child.id()));
+    change();
+    drop(lock);
+
+    wait_until(|| child.try_wait().unwrap().is_some());
+    DropGuard::dismiss(child).wait_with_output().unwrap()
 }

@@ -177,8 +177,9 @@ fn free_bytes(path: &Path) -> Result<i128> {
         .output()?;
     ensure!(
         output.status.success(),
-        "Could not read APFS container space for {}",
-        path.display()
+        "Could not read APFS container space for {} on {}",
+        path.display(),
+        device.display()
     );
     Ok(std::str::from_utf8(&output.stdout)?.trim().parse()?)
 }

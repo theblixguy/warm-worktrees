@@ -400,9 +400,9 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.18"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pkg-config"
@@ -705,12 +705,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "warm-worktrees"
+name = "warm-core"
 version = "0.1.1"
 dependencies = [
  "anyhow",
  "brace-expansion",
- "clap",
  "digest-io",
  "ferralk-glob",
  "hex",
@@ -727,6 +726,44 @@ dependencies = [
  "time",
  "unicode-normalization",
  "uuid",
+ "xattr",
+ "zstd",
+]
+
+[[package]]
+name = "warm-typescript"
+version = "0.1.1"
+dependencies = [
+ "anyhow",
+ "digest-io",
+ "hex",
+ "json5",
+ "libc",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "warm-core",
+]
+
+[[package]]
+name = "warm-worktrees"
+version = "0.1.1"
+dependencies = [
+ "anyhow",
+ "clap",
+ "hex",
+ "json5",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "time",
+ "uuid",
+ "warm-core",
+ "warm-typescript",
  "xattr",
  "zstd",
 ]

@@ -1,5 +1,5 @@
+use rustix::process::{Pid, Signal, kill_process};
 use std::fs;
-use std::process::Command;
 
 use super::{Project, Running};
 
@@ -39,6 +39,46 @@ fn descendant_with_redirected_diagnostics_blocks_delivery() {
     descendant_blocks_delivery(" > /dev/null 2>&1");
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn an_exited_group_member_allows_delivery_before_its_parent_reaps_it() {
+    use rustix::process::{WaitId, WaitIdOptions, waitid};
+    use std::io::{BufRead, BufReader};
+    use std::os::unix::process::CommandExt;
+    use std::process::{Command, Stdio};
+
+    let project = Project::new("repository");
+    let script = "echo $$; cat >/dev/null; echo built > out";
+    let mut build = project
+        .command(
+            &project.root,
+            &["run", "--raw", "--output", "out", "--", "sh", "-ec", script],
+        )
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut group = String::new();
+    BufReader::new(build.stdout.take().unwrap())
+        .read_line(&mut group)
+        .unwrap();
+
+    let mut member = Command::new("true")
+        .process_group(group.trim().parse().unwrap())
+        .spawn()
+        .unwrap();
+    waitid(
+        WaitId::Pid(Pid::from_child(&member)),
+        WaitIdOptions::EXITED | WaitIdOptions::NOWAIT,
+    )
+    .unwrap();
+
+    drop(build.stdin.take());
+    super::wait_until(|| build.try_wait().unwrap().is_some());
+    member.wait().unwrap();
+    super::success(build.wait_with_output().unwrap());
+    assert_eq!(fs::read(project.root.join("out")).unwrap(), b"built\n");
+}
+
 #[test]
 fn termination_interrupts_command_and_releases_checkout() {
     let project = Project::new("repository");
@@ -59,12 +99,8 @@ fn termination_interrupts_command_and_releases_checkout() {
     );
     super::wait_until(|| ready.exists());
 
-    let signal = Command::new("kill")
-        .args(["-TERM", &child.id().to_string()])
-        .status()
-        .unwrap();
+    kill_process(Pid::from_child(&child), Signal::TERM).unwrap();
 
-    assert!(signal.success());
     assert_eq!(child.wait().unwrap().code(), Some(143));
     assert_eq!(
         project.warm(&["run", "--no-wait", "--", "echo", "available"]),
@@ -100,11 +136,7 @@ fn a_command_that_handles_cancellation_cannot_publish_its_output() {
         ],
     );
     super::wait_until(|| ready.exists());
-    rustix::process::kill_process(
-        rustix::process::Pid::from_child(&child),
-        rustix::process::Signal::TERM,
-    )
-    .unwrap();
+    kill_process(Pid::from_child(&child), Signal::TERM).unwrap();
     assert_eq!(child.wait().unwrap().code(), Some(143));
     assert_eq!(fs::read(output).unwrap(), b"previous");
 }

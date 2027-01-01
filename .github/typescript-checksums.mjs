@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
-const catalogue = new URL("../src/config/typescript/releases.json", import.meta.url);
+const catalogue = new URL("../crates/warm-typescript/src/releases.json", import.meta.url);
 const releases = JSON.parse(readFileSync(catalogue, "utf8"));
 const [compiler, ...platforms] = process.argv.slice(2);
 const release = {};

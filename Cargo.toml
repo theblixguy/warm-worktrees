@@ -1,17 +1,17 @@
 [package]
 name = "warm-worktrees"
-version = "0.1.1"
-edition = "2024"
-rust-version = "1.100.1"
-license = "MIT"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 categories = ["command-line-utilities", "development-tools::build-utils"]
 keywords = ["git-worktree", "build-cache", "incremental-builds", "apfs", "reflinks"]
-repository = "https://github.com/theblixguy/warm-worktrees"
 include = [
     "/src/",
+    "/profiles.json5",
     "/tests/",
     "/examples/",
-    "/profiles.json5",
     "/LICENSE.md",
     "/README.md",
     "/GUIDE.md",
@@ -35,7 +35,21 @@ pkg-url = "{ repo }/releases/download/v{ version }/warm-v{ version }-{ os-name }
 name = "warm"
 path = "src/main.rs"
 
-[dependencies]
+[workspace]
+members = ["crates/*"]
+default-members = [".", "crates/*"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.1"
+edition = "2024"
+rust-version = "1.101.0"
+license = "MIT"
+repository = "https://github.com/theblixguy/warm-worktrees"
+
+[workspace.dependencies]
+warm-core = { path = "crates/warm-core", version = "=0.1.1" }
+warm-typescript = { path = "crates/warm-typescript", version = "=0.1.1" }
 anyhow = "1"
 brace-expansion = "0.1"
 clap = { version = "4", features = ["derive"] }
@@ -48,7 +62,7 @@ rayon = "1"
 regex = "1"
 rustix = { version = "1", features = ["event", "fs", "process"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["raw_value"] }
 sha2 = { version = "0.11.3", default-features = false }
 signal-hook = "0.4"
 tempfile = "3"
@@ -58,11 +72,35 @@ uuid = { version = "1", features = ["v4"] }
 xattr = { version = "1.7", default-features = false }
 zstd = { version = "0.14", default-features = false }
 
+[dependencies]
+warm-core.workspace = true
+warm-typescript.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+json5.workspace = true
+warm-typescript = { workspace = true, features = ["instrumentation"] }
+hex.workspace = true
+rustix.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+time.workspace = true
+uuid.workspace = true
+xattr.workspace = true
+zstd.workspace = true
+
+[lints]
+workspace = true
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
+trim-paths = "object"
 
-[lints.rust]
+[workspace.lints.rust]
 dead_code_pub_in_binary = "warn"
 raw_borrows_via_references = "warn"
 unsafe_op_in_unsafe_fn = "warn"
@@ -70,7 +108,7 @@ missing_debug_implementations = "warn"
 unreachable_pub = "warn"
 rust_2018_idioms = { level = "warn", priority = -1 }
 
-[lints.clippy]
+[workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 arbitrary_source_item_ordering = "warn"

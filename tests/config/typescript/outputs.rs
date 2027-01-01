@@ -994,3 +994,63 @@ exec "$REAL_TSC" "$@" --outDir published --tsBuildInfoFile "$INFO" --sourceMap "
         );
     }
 }
+
+#[test]
+fn pool_listing_and_builds_validate_saved_compiler_state_before_reuse() {
+    let project = TypeScriptProject::new(&options());
+    run(project
+        .command_with_settings(&[])
+        .env("INSPECTION", "normal"));
+    let record = project
+        .sample
+        .repo
+        .join(".git/warm/build-1.last-build.json");
+    let valid = build_record(&project);
+    let product = project.checkout().join("dist/main.js");
+    let original = fs::read(&product).unwrap();
+    for (key, value) in [("buildInfo", "../main.ts"), ("optionsKey", "invalid")] {
+        let mut bad = valid.clone();
+        bad["typescript"]["state"][key] = json!(value);
+        fs::write(&record, bad.to_string()).unwrap();
+        for args in [&["pool", "list", "--json"][..], &["run", "--", "true"]] {
+            let result = project.sample.cmd().args(args).output().unwrap();
+            let error = String::from_utf8_lossy(&result.stderr);
+            assert!(
+                !result.status.success() && error.contains("build-1.last-build.json"),
+                "{error}"
+            );
+            assert_eq!(fs::read(&product).unwrap(), original);
+        }
+    }
+    fs::write(record, valid.to_string()).unwrap();
+    project.sample.warm(&["pool", "list", "--json"]);
+}
+
+#[test]
+fn duplicate_compiler_fields_stop_listing_and_building_before_reuse() {
+    let project = TypeScriptProject::new(&options());
+    run(&mut project.command_with_settings(&[]));
+    let record = project
+        .sample
+        .repo
+        .join(".git/warm/build-1.last-build.json");
+    let valid = fs::read_to_string(&record).unwrap();
+    for (key, invalid) in [
+        ("typescript", "{}"),
+        ("optionsKey", r#""invalid""#),
+        ("buildInfo", r#""../main.ts""#),
+    ] {
+        let field = format!(r#""{key}":"#);
+        let duplicate = valid.replacen(&field, &format!("{field}{invalid},{field}"), 1);
+        fs::write(&record, &duplicate).unwrap();
+        for args in [&["pool", "list", "--json"][..], &["run", "--", "true"]] {
+            let result = project.sample.cmd().args(args).output().unwrap();
+            let error = String::from_utf8_lossy(&result.stderr);
+            assert!(
+                !result.status.success() && error.contains("build-1.last-build.json"),
+                "{key}: {error}"
+            );
+            assert_eq!(fs::read_to_string(&record).unwrap(), duplicate);
+        }
+    }
+}

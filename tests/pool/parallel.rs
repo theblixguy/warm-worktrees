@@ -124,16 +124,20 @@ fn machine_limit_applies_across_repositories_and_names_holder() {
         "{status}"
     );
 
-    for wait in [
-        vec!["--no-wait", "--pool-size", "4"],
-        vec!["--wait", "0.12"],
+    let holder = project.root.to_str().unwrap();
+    for args in [
+        &["run", "--no-wait", "--pool-size", "4", "--", "true"][..],
+        &["run", "--wait", "0.12", "--", "true"],
     ] {
-        let mut args = vec!["run"];
-        args.extend(wait);
-        args.extend(["--", "true"]);
-        let result = project.invoke(&other.root, &args);
+        let result = project.invoke(&other.root, args);
+        let error = String::from_utf8_lossy(&result.stderr);
         assert!(!result.status.success());
-        assert!(String::from_utf8_lossy(&result.stderr).contains(project.root.to_str().unwrap()));
+        assert!(
+            error.lines().next_back().is_some_and(|line| {
+                line.contains("No build checkout available") && line.contains(holder)
+            }),
+            "{error}"
+        );
     }
 
     running.finish();
@@ -193,37 +197,75 @@ PATH="$TEST_TOOL_PATH" exec git "$@"
 }
 
 #[test]
-fn lowering_the_machine_limit_counts_running_builds_and_applies_to_the_queue() {
-    let project = Project::new("first");
-    let second = Project::new("second");
-    let waiting = Project::new("waiting");
+fn lowering_the_machine_limit_counts_builds_above_the_new_limit() {
+    let project = Project::new("repository");
     let home = project.dir.path().join("home");
     fs::create_dir(&home).unwrap();
     let settings = home.join("settings.json5");
-    fs::write(&settings, "{maxConcurrent:2}").unwrap();
+    fs::write(&settings, "{maxConcurrent: 3}").unwrap();
     let mut first = Running::start(&project, &project.root);
-    let mut remaining = Running::start(&project, &second.root);
-    let queued = project.spawn(&waiting.root, &["run", "--wait", "2", "--", "true"]);
+    let mut second = Running::start(&project, &project.root);
+    let mut third = Running::start(&project, &project.root);
+
+    let args = ["run", "--pool-size", "4", "--no-wait", "--", "cat", "input"];
+    let assert_blocked = || {
+        let error = project.failed(&args);
+        let holder = format!("Waiting on {}", project.root.display());
+        assert!(error.contains(&holder), "{error}");
+    };
+    assert_blocked();
+
+    fs::write(&settings, "{maxConcurrent: 1}").unwrap();
+    first.finish();
+    assert_blocked();
+    second.finish();
+    assert_blocked();
+    third.finish();
+    assert_eq!(project.warm(&args), "first");
+}
+
+#[test]
+fn raising_the_machine_limit_releases_a_queued_build() {
+    let project = Project::new("repository");
+    let home = project.dir.path().join("home");
+    fs::create_dir(&home).unwrap();
+    let settings = home.join("settings.json5");
+    fs::write(&settings, "{maxConcurrent: 1}").unwrap();
+    let mut running = Running::start(&project, &project.root);
+
+    let notice = project.dir.path().join("waiting");
+    let mut queued = project
+        .command(
+            &project.root,
+            &["run", "--pool-size", "2", "--", "cat", "input"],
+        )
+        .stderr(fs::File::create(&notice).unwrap())
+        .spawn()
+        .unwrap();
+    // A ticket can appear before the first attempt to acquire a permit.
     wait_until(|| {
-        let status = success(project.invoke(&waiting.root, &["status", "--json"]));
-        let status: Value = serde_json::from_str(&status).unwrap();
-        !status["queuedJobs"].as_array().unwrap().is_empty()
+        assert!(
+            queued.try_wait().unwrap().is_none(),
+            "build exited before the limit changed"
+        );
+        fs::read_to_string(&notice)
+            .unwrap()
+            .contains(project.root.to_str().unwrap())
     });
+    let jobs = project.queued();
+    assert!(
+        matches!(&jobs[..], [job] if job["pid"] == queued.id()),
+        "{jobs:?}"
+    );
 
     let replacement = home.join("changed.json5");
-    fs::write(&replacement, "{maxConcurrent:1}").unwrap();
+    fs::write(&replacement, "{maxConcurrent: 2}").unwrap();
     fs::rename(replacement, settings).unwrap();
-    first.finish();
-    for result in [
-        project.invoke(&project.root, &["run", "--no-wait", "--", "true"]),
-        queued.wait_with_output().unwrap(),
-    ] {
-        assert!(!result.status.success());
-        assert!(String::from_utf8_lossy(&result.stderr).contains(second.root.to_str().unwrap()));
-    }
-    remaining.finish();
+    wait_until(|| queued.try_wait().unwrap().is_some());
+    assert_eq!(success(queued.wait_with_output().unwrap()), "first");
     assert_eq!(
-        project.warm(&["run", "--no-wait", "--", "cat", "input"]),
-        "first"
+        running.child.try_wait().unwrap(),
+        None,
+        "the original build exited before the queued build finished"
     );
 }

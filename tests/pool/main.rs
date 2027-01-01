@@ -16,7 +16,7 @@ mod git_environment;
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Output;
+use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
 use serde_json::Value;
@@ -47,13 +47,19 @@ impl Project {
         Self { dir, root }
     }
 
-    fn invoke(&self, cwd: &Path, args: &[&str]) -> Output {
-        crate::git_environment::command(env!("CARGO_BIN_EXE_warm"))
+    fn command(&self, cwd: &Path, args: &[&str]) -> Command {
+        let mut command = crate::git_environment::command(env!("CARGO_BIN_EXE_warm"));
+        command
             .env("WARM_HOME", self.dir.path().join("home"))
             .current_dir(cwd)
             .args(args)
-            .output()
-            .unwrap()
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        command
+    }
+
+    fn invoke(&self, cwd: &Path, args: &[&str]) -> Output {
+        self.command(cwd, args).output().unwrap()
     }
 
     fn warm(&self, args: &[&str]) -> String {
@@ -89,14 +95,7 @@ impl Project {
     }
 
     fn spawn(&self, cwd: &Path, args: &[&str]) -> std::process::Child {
-        crate::git_environment::command(env!("CARGO_BIN_EXE_warm"))
-            .current_dir(cwd)
-            .env("WARM_HOME", self.dir.path().join("home"))
-            .args(args)
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            .spawn()
-            .expect("start Warm")
+        self.command(cwd, args).spawn().expect("start Warm")
     }
 
     fn queued(&self) -> Vec<Value> {

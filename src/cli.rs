@@ -1,11 +1,12 @@
 mod build;
 mod catalogue;
 
-pub(crate) use build::{Build, Logging, Mode, Options};
+pub(crate) use build::{Build, Mode};
 pub(crate) use catalogue::catalogue;
 use clap::{Args, Command, Subcommand};
 
-use crate::pool::{CheckoutCommand, PoolCommand};
+use crate::command::{CheckoutCommand, PoolCommand};
+use warm_core::Format;
 
 /// A Warm command and the arguments Clap validated for it.
 #[derive(Subcommand)]
@@ -55,13 +56,6 @@ pub(crate) enum CacheCommand {
     Save,
 }
 
-/// The output format for commands that support both terminal text and JSON.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Format {
-    Text,
-    Json,
-}
-
 /// Selects how to display a report.
 #[derive(Args)]
 pub(crate) struct OutputArgs {
@@ -87,4 +81,21 @@ pub(crate) fn program() -> Command {
             .version(env!("CARGO_PKG_VERSION"))
             .disable_help_subcommand(true),
     )
+}
+
+#[test]
+fn run_preserves_fractional_wait_times() {
+    use clap::FromArgMatches;
+    use std::time::Duration;
+
+    let mut matches = program()
+        .try_get_matches_from(["warm", "run", "--wait", "0.12", "--", "true"])
+        .unwrap();
+    let Action::Run(args) = Action::from_arg_matches_mut(&mut matches).unwrap() else {
+        panic!("expected a run command");
+    };
+    let Mode::Managed(options) = Build::try_from(args).unwrap().mode else {
+        panic!("expected a managed build");
+    };
+    assert_eq!(options.wait, Duration::from_millis(120));
 }

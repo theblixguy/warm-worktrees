@@ -1,7 +1,7 @@
-use crate::repo::relative_path;
 use anyhow::{Context, Result, ensure};
 use clap::Args;
 use std::{path::PathBuf, time::Duration};
+use warm_core::{Logging, Options, PoolSize, repo::relative_path};
 
 /// A parsed build invocation with its working directory and execution mode.
 #[derive(Debug)]
@@ -18,24 +18,6 @@ pub(crate) enum Mode {
     Managed(Options),
 }
 
-/// Controls whether Warm captures a log or connects the build directly to the terminal.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Logging {
-    Raw,
-    Capture,
-}
-
-/// Checkout selection, logging and output delivery settings for a managed build.
-#[derive(Debug)]
-pub(crate) struct Options {
-    pub(crate) pool_size: Option<u32>,
-    pub(crate) wait: Duration,
-    pub(crate) outputs: Vec<PathBuf>,
-    pub(crate) symbols: Vec<PathBuf>,
-    pub(crate) logging: Logging,
-    pub(crate) write_back: bool,
-}
-
 /// Command-line arguments for a managed or in-place build.
 #[derive(Args)]
 pub(crate) struct RunArgs {
@@ -47,8 +29,12 @@ pub(crate) struct RunArgs {
     from: Option<String>,
     #[arg(long, conflicts_with_all = ["pool_size", "wait", "no_wait", "output", "symbols", "write_back"], help = "Run directly in the selected worktree with the project's cache environment.")]
     in_place: bool,
-    #[arg(long, value_name = "count", value_parser = clap::value_parser!(u32).range(1..=128), help = "Set the repository pool size for this run.")]
-    pool_size: Option<u32>,
+    #[arg(
+        long,
+        value_name = "count",
+        help = "Set the repository pool size for this run."
+    )]
+    pool_size: Option<PoolSize>,
     #[command(flatten)]
     waiting: WaitArgs,
     #[arg(
