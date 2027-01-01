@@ -14,6 +14,8 @@ use warm_core::Format;
 pub(crate) enum Action {
     #[command(about = "Run a command in a build checkout or your own worktree.")]
     Run(build::RunArgs),
+    #[command(subcommand, about = "Create a Git worktree.")]
+    Worktree(WorktreeCommand),
     #[command(about = "Show timings and reuse for the last build.")]
     Explain(OutputArgs),
     #[command(about = "Show the ten most recent builds and their logs.")]
@@ -47,6 +49,20 @@ pub(crate) enum Action {
     Pool(PoolCommand),
     #[command(about = "List commands and their purpose.")]
     Commands(OutputArgs),
+}
+
+#[derive(Subcommand)]
+pub(crate) enum WorktreeCommand {
+    #[command(
+        about = "Check out a revision and restore the project's selected caches.",
+        override_usage = "warm worktree add [-b <branch>] <path> [<revision>]"
+    )]
+    Add {
+        #[arg(short = 'b', help = "Create a branch at the selected revision.")]
+        branch: Option<String>,
+        path: std::path::PathBuf,
+        revision: Option<String>,
+    },
 }
 
 /// Operations on saved build caches.

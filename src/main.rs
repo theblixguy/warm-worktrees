@@ -77,6 +77,17 @@ fn execute(action: Action) -> Result<i32> {
     let pool = || LockedPool::open(Repo::open(&PROFILES, Path::new("."))?);
     match action {
         Action::Commands(output) => cli::catalogue(output.format())?,
+        Action::Worktree(cli::WorktreeCommand::Add {
+            branch,
+            path,
+            revision,
+        }) => {
+            Repo::open(&PROFILES, Path::new("."))?.add_worktree(
+                &path,
+                branch.as_deref(),
+                revision.as_deref(),
+            )?;
+        }
         Action::Run(args) => {
             let request = Build::try_from(args)?;
             let mut repo =
