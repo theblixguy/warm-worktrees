@@ -14,6 +14,7 @@ include = [
     "/examples/",
     "/LICENSE.md",
     "/README.md",
+    "/CONTRIBUTING.md",
     "/GUIDE.md",
     "/BENCHMARKS.md",
     "/bench/results/",

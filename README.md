@@ -85,6 +85,8 @@ The [user guide](GUIDE.md) includes a [configuration reference](GUIDE.md#configu
 
 ## Development
 
+We welcome bug reports and feature requests. See the [contributing guide](CONTRIBUTING.md) for details. Warm does not accept external pull requests.
+
 Run `cargo run --bin warm -- <arguments>` to try a change from your checkout. The [development guide](GUIDE.md#development) covers the tests, formatter, linter and release build.
 
 ## Licence
