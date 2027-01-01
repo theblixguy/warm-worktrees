@@ -1,10 +1,9 @@
-#[path = "cli/git.rs"]
 mod git;
-#[path = "cli/review.rs"]
 mod review;
-mod support;
-#[path = "cli/worktree.rs"]
 mod worktree;
+
+#[path = "../support/mod.rs"]
+mod support;
 
 use serde_json::Value;
 use std::{fs, io::Write, process::Stdio};

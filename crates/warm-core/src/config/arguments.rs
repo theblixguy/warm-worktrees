@@ -184,13 +184,7 @@ pub(super) fn executable_names(
             result.push(format!("./{}", rel.display()));
         }
 
-        if !path.is_absolute()
-            && !profiles
-                .compilers
-                .iter()
-                .filter_map(|c| c.launcher)
-                .any(|launcher| absolute.ends_with(launcher))
-        {
+        if !path.is_absolute() && !profiles.matches_launcher(&absolute) {
             return result;
         }
     }
