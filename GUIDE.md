@@ -225,6 +225,16 @@ Free space can drop below the target during a build. You can [preview the cleanu
 
 You can use `warm worktree add` to create a Git worktree and build directly in it.
 
+Use Git 2.98 or later in your terminal, editor and any other tool that accesses the worktree. Without nanosecond timestamps, Git can miss an edit that preserves a file's size and modification time.
+
+Warm checks the version of Git on your `PATH` and the settings in both worktrees, but assumes your Git builds and filesystem support that precision. If you build Git yourself, leave `NO_NSEC` unset.
+
+Keep the default settings for `core.trustctime` (`true`) and `core.checkStat` (`default`). To enable nanosecond comparisons, run this command once in your repository.
+
+```sh
+git config core.useNanosec true
+```
+
 Choose a path outside your worktree on the same volume. The parent directory must exist and the filesystem must support copy-on-write clones. For example, you can create `../search` on a new branch.
 
 ```sh
@@ -233,6 +243,10 @@ cd ../search
 ```
 
 For an existing branch, use `warm worktree add ../search feature/search`.
+
+Warm clones tracked files that match the requested revision. If a file differs, needs a line ending conversion or comes from another filesystem, Git checks it out instead.
+
+Git handles the whole checkout if the repository has no commits, uses sparse checkout or has replacement objects. This also applies if you store hooks inside the new worktree or use a `post-checkout` or `post-index-change` hook.
 
 If both worktrees list a cache under [`copyToNewCheckouts`](#start-a-new-checkout-with-an-existing-cache), Warm can copy it into the new worktree. Git shows the copied files as untracked unless the new worktree ignores them. Choose caches that work at a different path. For example, copying TypeScript's entire `dist` directory can bring back JavaScript for deleted sources.
 
@@ -394,7 +408,7 @@ Warm uses the last matching manifest option before the tool's `--`. A short alia
 
 To build Warm, use Rust 1.101.0 or later and install the Xcode Command Line Tools if you're on macOS. If you use rustup, it installs rustfmt and Clippy for you.
 
-The integration tests use Swift 6 or later, Cargo, Git, npm, Clang and Expect. On Linux, install `getfacl` and `setfacl` and point `TMPDIR` at a writable directory on a filesystem that supports reflinks and POSIX access control lists (ACLs). For the TypeScript tests, put `tsc` from TypeScript 7.0.2 on your `PATH` or set `WARM_TEST_TSC` to its absolute path. CI installs the compiler in a temporary tools directory.
+The integration tests use Swift 6 or later, Cargo, Git 2.98 or later with nanosecond support, npm, Clang and Expect. The worktree tests enable nanosecond comparisons in their own repositories. On Linux, install `getfacl` and `setfacl` and point `TMPDIR` at a writable directory on a filesystem that supports reflinks and POSIX access control lists (ACLs). For the TypeScript tests, put `tsc` from TypeScript 7.0.2 on your `PATH` or set `WARM_TEST_TSC` to its absolute path. CI installs the compiler in a temporary tools directory.
 
 ```sh
 cargo fmt --all -- --check
