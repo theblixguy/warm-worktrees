@@ -1,4 +1,5 @@
 mod outputs;
+mod reuse;
 
 use super::support::{Sample, git, success};
 use serde_json::{Value, json};

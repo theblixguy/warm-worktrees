@@ -52,6 +52,10 @@ fn read_json(mut command: Command, cwd: &Path, env: &BTreeMap<String, String>) -
     let (stdout, writer) = io::pipe()?;
     clear_repository_git_env(&mut command)?;
 
+    #[cfg(test)]
+    if command.get_args().any(|arg| arg == "--showConfig") {
+        super::tests::INSPECTIONS.update(|count| count + 1);
+    }
     let mut child = command
         .current_dir(cwd)
         .envs(env)

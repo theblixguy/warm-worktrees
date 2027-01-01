@@ -54,6 +54,7 @@ pub(crate) struct MirrorPolicy<'a> {
 pub(crate) struct CheckoutSync {
     /// A fingerprint of the source commit and the mirrored inputs.
     pub(crate) signature: String,
+    pub(crate) same_inputs: bool,
     /// The number of input files and symbolic links copied into the checkout.
     pub(crate) copied: usize,
     /// The number of input files and symbolic links reused from the checkout.
@@ -174,6 +175,7 @@ pub(crate) fn sync(
         .collect();
     Ok(CheckoutSync {
         signature,
+        same_inputs,
         copied,
         unchanged: inventory.files.len() - copied,
         kept,

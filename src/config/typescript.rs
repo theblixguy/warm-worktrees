@@ -3,6 +3,8 @@ mod inspect;
 mod outputs;
 mod project;
 mod settings;
+#[cfg(test)]
+mod tests;
 
 use super::{
     Compiler, Plan,
@@ -11,10 +13,11 @@ use super::{
 };
 use crate::{
     build::history::{Preparation, Reuse},
+    mirror::CheckoutSync,
     repo::Repo,
 };
 use anyhow::Result;
-use compiler::Installation;
+use compiler::{Identity, Installation};
 use outputs::Outputs;
 use project::Project;
 use serde::{Deserialize, Serialize};
@@ -28,6 +31,8 @@ pub(crate) struct CompilerInvocation {
     project: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     config_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    compiler_key: Option<String>,
     #[serde(default)]
     origin: Origin,
     state: Outputs,
@@ -107,6 +112,7 @@ impl Plan<'_> {
         lease: &crate::pool::Lease,
         env: &BTreeMap<String, String>,
         reuse: &mut Reuse,
+        sync: &CheckoutSync,
     ) -> Result<Vec<PathBuf>> {
         let checkout = &lease.path;
         let cwd = checkout.join(repo.cwd.strip_prefix(&repo.source)?);
@@ -121,8 +127,20 @@ impl Plan<'_> {
 
         let path = project.path.strip_prefix(checkout)?.to_owned();
         let previous = self.typescript.take();
-        let previous = previous.filter(|saved| saved.project.as_ref().is_none_or(|p| p == &path));
+        let mut previous =
+            previous.filter(|saved| saved.project.as_ref().is_none_or(|p| p == &path));
         let invocation = self.invocation(repo)?;
+        let prepared = preparation_ran(&reuse.preparation);
+        if !prepared
+            && sync.same_inputs
+            && let Some(identity) = &compiler.identity
+            && let Some(saved) =
+                previous.take_if(|saved| saved.can_reuse(&invocation, identity, checkout))
+        {
+            reuse.compiler_settings_reused = true;
+            return self.use_compiler_settings(repo, lease, saved);
+        }
+
         let settings = compiler.inspect(&cwd, &self.command[1..], env);
         let identity = compiler.identity;
         let settings = settings
@@ -134,18 +152,7 @@ impl Plan<'_> {
             old.invocation == invocation || old.same_destinations(&project, &cwd, checkout)
         });
         let inspected = settings.is_some();
-        let configs = if !inspected || identity.is_some() {
-            project.config_files(checkout)
-        } else {
-            None
-        };
-        let state = match settings {
-            Some(value) => settings::output_layout(checkout, &project.path, value).ok(),
-            None => configs
-                .as_ref()
-                .and_then(|files| project.declared_layout(checkout, files)),
-        };
-        let Some(state) = state else {
+        let Some((state, configs)) = project.outputs(checkout, settings, identity.as_ref()) else {
             return self.clear_previous_outputs(checkout, previous.filter(|_| same_target));
         };
         if !state.eligible(repo, self)? {
@@ -153,9 +160,15 @@ impl Plan<'_> {
                 .clear_previous_outputs(checkout, previous.filter(|_| same_target && !inspected));
         }
 
+        let known = previous.as_ref().and_then(CompilerInvocation::verified_key);
+        let verified = || {
+            identity
+                .as_ref()
+                .filter(|id| known == Some(id.key.as_str()) || id.verified(&cwd, env))
+        };
         let origin = if inspected {
             Origin::Verified
-        } else if identity.as_ref().is_some_and(|id| id.verified(&cwd, env)) {
+        } else if verified().is_some() {
             Origin::Declared
         } else {
             if same_target
@@ -168,6 +181,16 @@ impl Plan<'_> {
             Origin::CleanupOnly
         };
 
+        let compiler_key = if inspected
+            && !prepared
+            && configs
+                .as_ref()
+                .is_some_and(|files| files.has_fixed_inputs(checkout, sync))
+        {
+            verified().map(|id| id.key.clone())
+        } else {
+            None
+        };
         let config_key = configs
             .zip(identity)
             .and_then(|(files, identity)| files.key(checkout, &state, &identity.key));
@@ -175,10 +198,23 @@ impl Plan<'_> {
             invocation,
             project: Some(path),
             config_key,
+            compiler_key,
             state,
             origin,
         };
-        current.prepare(checkout, previous.as_ref(), &reuse.preparation)?;
+        self.prepare_compiler_outputs(repo, lease, current, previous.as_ref(), &reuse.preparation)
+    }
+
+    fn prepare_compiler_outputs(
+        &mut self,
+        repo: &Repo,
+        lease: &crate::pool::Lease,
+        current: CompilerInvocation,
+        previous: Option<&CompilerInvocation>,
+        preparation: &[Preparation],
+    ) -> Result<Vec<PathBuf>> {
+        let checkout = &lease.path;
+        current.prepare(checkout, previous, preparation)?;
         if current.origin == Origin::CleanupOnly {
             // A wrapper can redirect the build. Only claim paths the command populates.
             if current.state.vacant(checkout) {
@@ -252,6 +288,7 @@ impl CompilerInvocation {
         anyhow::ensure!(
             self.config_key
                 .iter()
+                .chain(&self.compiler_key)
                 .chain(std::iter::once(&self.state.options_key))
                 .all(|key| crate::mirror::files::is_sha256_digest(key)),
             "Invalid TypeScript options digest"
@@ -296,6 +333,19 @@ impl CompilerInvocation {
 
     pub(crate) fn missing_build_info(&self) -> bool {
         self.state.build_info.is_none()
+    }
+
+    fn can_reuse(&self, invocation: &str, identity: &Identity, checkout: &Path) -> bool {
+        self.invocation == invocation
+            && self.verified_key() == Some(identity.key.as_str())
+            && self.state.exists(checkout)
+    }
+
+    fn verified_key(&self) -> Option<&str> {
+        match self.origin {
+            Origin::Verified => self.compiler_key.as_deref(),
+            Origin::Declared | Origin::CleanupOnly => None,
+        }
     }
 
     fn prepare(
