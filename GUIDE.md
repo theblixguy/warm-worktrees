@@ -172,6 +172,8 @@ By default, Warm copies different parts of the cache depending on the build tool
 | SwiftPM             | The `out/` directory under `.build/` or your custom scratch path. If you use SwiftPM's native build system, the directory layout is different and SwiftPM builds from scratch in a new checkout. |
 | TypeScript          | Build info from a direct incremental type check with matching project settings. If you compile to JavaScript, the compiler starts from scratch and writes every output.               |
 
+When Warm reuses a checkout where the last build failed, it clears incomplete products before restoring the caches selected by the command's profile and your project's `copyToNewCheckouts` setting. Warm restores TypeScript build info only in new checkouts.
+
 If there's no snapshot, Warm can copy the cache from your worktree if the cache rule allows it. For TypeScript, Warm needs a matching snapshot because the build info depends on the project settings. If the files are missing or can't be copied safely, the tool builds from scratch.
 
 If you run `xcodebuild -scheme App -derivedDataPath ./BuildData` from `ios/`, Xcode writes to `ios/BuildData/` in the build checkout. With `--in-place`, it writes to `ios/BuildData/` in your own worktree. When the checkout changes, Xcode may recompile files whose build records refer to the previous path.
