@@ -6,10 +6,12 @@ pub mod paths;
 mod preference;
 mod prepare;
 mod profile;
+mod registry;
 mod tool;
 #[cfg(test)]
 mod tool_tests;
 pub(crate) use output::output_manifest_path;
+pub use registry::{Compiler, Profiles};
 pub use tool::{Inspection, InspectionResult, Output, ToolState};
 pub(crate) use tool::{SavedTool, Tools};
 
@@ -32,6 +34,7 @@ use paths::{checked, normalize, overlaps, stable_unique};
 pub(crate) use prepare::preparation_state_path;
 pub(crate) use profile::Remarks;
 use profile::{Profile, applicable};
+use registry::validate_profiles;
 
 /// Stores repository settings and serialises the subset that governs checkout reuse.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -76,22 +79,6 @@ pub struct Plan<'config> {
     explicit: cache_snapshots::CacheGroup,
     inferred: cache_snapshots::CacheGroup,
     compiler: Option<&'static Compiler>,
-}
-
-/// The name and project-relative launcher of a supported compiler.
-#[derive(Debug)]
-pub struct Compiler {
-    pub name: &'static str,
-    pub launcher: Option<&'static str>,
-    pub load: fn(Option<&serde_json::value::RawValue>) -> Result<Box<dyn ToolState>>,
-}
-
-/// Built-in profile definitions and the compiler identifiers the executable accepts.
-#[derive(Debug)]
-pub struct Profiles {
-    source: &'static str,
-    compilers: &'static [Compiler],
-    parsed: std::sync::OnceLock<Result<Vec<Profile>>>,
 }
 
 impl Default for Config {
@@ -334,64 +321,6 @@ impl Config {
 
         Ok(())
     }
-}
-
-impl Profiles {
-    /// Defers parsing until a project uses the built-in profiles.
-    pub const fn new(source: &'static str, compilers: &'static [Compiler]) -> Self {
-        Self {
-            source,
-            compilers,
-            parsed: std::sync::OnceLock::new(),
-        }
-    }
-
-    pub(crate) fn validate_registration(&self) -> Result<()> {
-        for (i, compiler) in self.compilers.iter().enumerate() {
-            let name = compiler.name;
-            ensure!(!name.is_empty(), "Missing compiler name");
-            ensure!(
-                !self.compilers[..i].iter().any(|c| c.name == name),
-                "Duplicate compiler {name}"
-            );
-        }
-        Ok(())
-    }
-
-    fn bundled(&self) -> Result<&[Profile]> {
-        self.parsed
-            .get_or_init(|| {
-                let mut profiles: Vec<Profile> = json5::from_str(self.source)?;
-                validate_profiles(&mut profiles)?;
-                self.check(&profiles)?;
-                Ok(profiles)
-            })
-            .as_deref()
-            .map_err(|error| anyhow::anyhow!("Invalid built-in profiles: {error:#}"))
-    }
-
-    fn compiler(&self, name: &str) -> Option<&'static Compiler> {
-        self.compilers.iter().find(|compiler| compiler.name == name)
-    }
-
-    fn check(&self, profiles: &[Profile]) -> Result<()> {
-        for name in profiles.iter().filter_map(|p| p.compiler.as_deref()) {
-            ensure!(self.compiler(name).is_some(), "Unknown compiler {name}");
-        }
-        Ok(())
-    }
-}
-
-fn validate_profiles(profiles: &mut [Profile]) -> Result<()> {
-    let mut names = BTreeSet::new();
-    for profile in profiles {
-        profile.validate()?;
-        ensure!(
-            names.insert(&profile.executable),
-            "Each executable can occur only once per profile list"
-        );
-    }
-    Ok(())
 }
 
 /// Hashes a serialisable value in its compact JSON representation.
