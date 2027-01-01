@@ -42,15 +42,15 @@ default-members = [".", "crates/*"]
 resolver = "3"
 
 [workspace.package]
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.101.0"
 license = "MIT"
 repository = "https://github.com/theblixguy/warm-worktrees"
 
 [workspace.dependencies]
-warm-core = { path = "crates/warm-core", version = "=0.1.1" }
-warm-typescript = { path = "crates/warm-typescript", version = "=0.1.1" }
+warm-core = { path = "crates/warm-core", version = "=0.2.0" }
+warm-typescript = { path = "crates/warm-typescript", version = "=0.2.0" }
 anyhow = "1"
 brace-expansion = "0.1"
 clap = { version = "4", features = ["derive"] }
