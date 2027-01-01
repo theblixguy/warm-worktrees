@@ -6,6 +6,21 @@ use std::{
 };
 
 #[test]
+fn saving_a_cache_reports_the_path_of_a_nested_special_file() {
+    use rustix::fs::{CWD, Mode, mkfifoat};
+
+    let repo = project_with_cache();
+    let directory = cache(&repo).join("build/objects");
+    fs::create_dir_all(&directory).unwrap();
+    mkfifoat(CWD, directory.join("pipe"), Mode::RUSR | Mode::WUSR).unwrap();
+
+    let output = repo.cmd().args(["cache", "save"]).output().unwrap();
+    assert!(!output.status.success());
+    let message = String::from_utf8_lossy(&output.stderr);
+    assert!(message.contains("cache/build/objects/pipe"), "{message}");
+}
+
+#[test]
 fn damaged_snapshot_manifest_allows_a_build_to_use_the_live_cache() {
     for damaged in [
         "{",
