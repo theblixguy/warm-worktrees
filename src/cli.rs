@@ -15,7 +15,11 @@ use warm_core::Format;
 pub(crate) enum Action {
     #[command(about = "Run a command in a build checkout or your own worktree.")]
     Run(build::RunArgs),
-    #[command(subcommand, about = "Create a Git worktree with copy-on-write clones.")]
+    #[command(
+        subcommand,
+        about = "Create and manage Git worktrees.",
+        after_help = "Warm handles add and passes other worktree commands directly to Git."
+    )]
     Worktree(WorktreeCommand),
     #[command(about = "Show timings and reuse for the last build.")]
     Explain(OutputArgs),
@@ -96,6 +100,11 @@ pub(crate) fn git_args(args: &[OsString]) -> Option<&[OsString]> {
     match args {
         [command, rest @ ..] if command == "git" => Some(rest),
         [command, ..] if command == "clone" => Some(args),
+        [command, verb, ..]
+            if command == "worktree" && verb != "add" && verb != "-h" && verb != "--help" =>
+        {
+            Some(args)
+        }
         _ => None,
     }
 }

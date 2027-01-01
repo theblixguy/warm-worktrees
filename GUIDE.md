@@ -250,11 +250,11 @@ Git handles the whole checkout if the repository has no commits, uses sparse che
 
 If both worktrees list a cache under [`copyToNewCheckouts`](#start-a-new-checkout-with-an-existing-cache), Warm can copy it into the new worktree. Git shows the copied files as untracked unless the new worktree ignores them. Choose caches that work at a different path. For example, copying TypeScript's entire `dist` directory can bring back JavaScript for deleted sources.
 
-If Warm fails after Git registers the worktree, the worktree and branch remain in place. Check `git worktree list` and inspect the checkout before using it. When you're finished, run `git worktree remove ../search` from the original worktree.
+If Warm fails after Git registers the worktree, the worktree and branch remain in place. Check `warm worktree list` and inspect the checkout before using it. When you're finished, run `warm worktree remove ../search` from the original worktree.
 
 ### Run other Git commands
 
-Warm passes `warm clone` directly to Git.
+Warm passes `warm clone` and all `warm worktree` subcommands except `add` directly to Git.
 
 Use `warm git` to run any Git command, including `git worktree add` with options that Warm doesn't support. For example, `warm git status` shows changes in your worktree. `warm status` shows Warm's builds and checkouts.
 
