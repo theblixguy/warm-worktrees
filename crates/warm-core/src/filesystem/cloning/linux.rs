@@ -61,8 +61,7 @@ pub(super) fn copy_directory_metadata(source: &File, destination: &File) -> io::
 }
 
 fn copy_metadata(source: &File, destination: &File, info: &Metadata) -> io::Result<()> {
-    let mode = info.permissions().mode();
-    let mode = if info.is_file() { mode & !0o6000 } else { mode };
+    let mode = clone_mode(info);
     let permissions = destination.metadata()?.permissions();
     if permissions.mode() & 0o200 == 0 {
         destination.set_permissions(Permissions::from_mode(permissions.mode() | 0o200))?;
@@ -92,6 +91,11 @@ fn copy_metadata(source: &File, destination: &File, info: &Metadata) -> io::Resu
 pub(super) fn is_copyable(name: &OsStr) -> bool {
     let name = name.as_encoded_bytes();
     name.starts_with(b"user.") || matches!(name, ACCESS_ACL | b"system.posix_acl_default")
+}
+
+pub(super) fn clone_mode(info: &Metadata) -> u32 {
+    let mode = info.permissions().mode();
+    if info.is_file() { mode & !0o6000 } else { mode }
 }
 
 fn file_times(info: &Metadata) -> io::Result<FileTimes> {

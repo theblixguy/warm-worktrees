@@ -37,6 +37,8 @@ warm run --output dist -- make build
 
 Repeat `--output` for each product you need. Warm refuses to overwrite tracked files or anything you edited at the destination during the build. If you switch to a different commit while Warm is delivering products, it stops and rolls back any replacements it can safely undo.
 
+Warm can leave an output directory in place if its contents and metadata match the build checkout. It checks modification times and ignores differences in access times because reading a file can change its access time.
+
 If you cancel before Warm starts copying products back, your existing products stay in place. If you interrupt a delivery partway through, run `warm status`. Warm rolls back the unfinished delivery and keeps the products from any completed delivery.
 
 On Linux, regular files and directories keep their permissions, timestamps, POSIX access control lists and user extended attributes. Cloned files belong to the user running Warm. They receive the destination's security label and have their setuid and setgid bits cleared.
