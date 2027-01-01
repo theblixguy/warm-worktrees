@@ -4,10 +4,15 @@ mod cli;
 mod command;
 #[cfg(test)]
 mod counts;
-use std::{env, fs, path::Path, process::ExitCode};
+use std::{
+    env, fs,
+    os::unix::process::CommandExt,
+    path::Path,
+    process::{Command, ExitCode},
+};
 use warm_core::{build, config, pool::LockedPool, process, repo};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use build::history;
 use clap::FromArgMatches;
 use clap::error::{ContextKind, ContextValue, ErrorKind};
@@ -35,6 +40,10 @@ fn run() -> Result<i32> {
     if args.len() == 2 && (args[1] == "--version" || args[1] == "-V") {
         println!("{}", env!("CARGO_PKG_VERSION"));
         return Ok(0);
+    }
+
+    if let Some(git_args) = cli::git_args(&args[1..]) {
+        return Err(Command::new("git").args(git_args).exec()).context("Starting Git");
     }
 
     let mut program = cli::program();

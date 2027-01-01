@@ -252,6 +252,12 @@ If both worktrees list a cache under [`copyToNewCheckouts`](#start-a-new-checkou
 
 If Warm fails after Git registers the worktree, the worktree and branch remain in place. Check `git worktree list` and inspect the checkout before using it. When you're finished, run `git worktree remove ../search` from the original worktree.
 
+### Run other Git commands
+
+Warm passes `warm clone` directly to Git.
+
+Use `warm git` to run any Git command, including `git worktree add` with options that Warm doesn't support. For example, `warm git status` shows changes in your worktree. `warm status` shows Warm's builds and checkouts.
+
 ### Reuse a managed editing worktree
 
 To start editing on a new branch at the current commit, use `cd` with the path returned by `warm acquire`.
