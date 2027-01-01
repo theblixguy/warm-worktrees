@@ -1,4 +1,5 @@
-use std::{fmt, fs::Metadata, os::unix::fs::MetadataExt, path::Path};
+use rustix::fs::{FileType, Stat};
+use std::fmt;
 
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize, Serializer};
@@ -29,21 +30,22 @@ impl Version {
     /// # Errors
     ///
     /// Returns an error for a special file that Warm cannot copy.
-    pub(super) fn from_metadata(path: &Path, entry: &Metadata) -> Result<Self> {
+    pub(super) fn from_metadata(entry: &Stat) -> Result<Self> {
         let metadata = FileMetadata {
-            device: entry.dev(),
-            inode: entry.ino(),
-            changed_ns: i128::from(entry.ctime()) * 1_000_000_000 + i128::from(entry.ctime_nsec()),
-            size: entry.size(),
+            #[cfg(target_os = "macos")]
+            device: u64::from(entry.st_dev.cast_unsigned()),
+            #[cfg(target_os = "linux")]
+            device: entry.st_dev,
+            inode: entry.st_ino,
+            changed_ns: i128::from(entry.st_ctime) * 1_000_000_000
+                + i128::from(entry.st_ctime_nsec),
+            size: entry.st_size.try_into()?,
         };
-        if entry.is_dir() {
-            Ok(Self::Directory(metadata))
-        } else if entry.is_file() {
-            Ok(Self::File(metadata))
-        } else if entry.is_symlink() {
-            Ok(Self::Symlink(metadata))
-        } else {
-            bail!("Cache contains a special file: {}", path.display())
+        match FileType::from_raw_mode(entry.st_mode) {
+            FileType::Directory => Ok(Self::Directory(metadata)),
+            FileType::RegularFile => Ok(Self::File(metadata)),
+            FileType::Symlink => Ok(Self::Symlink(metadata)),
+            _ => bail!("Cache contains a special file"),
         }
     }
 
