@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - run: rustup update stable --no-self-update
       - name: Check workspace versions and release tag
         run: python3 .github/check-release.py "$GITHUB_REF_NAME"
 
