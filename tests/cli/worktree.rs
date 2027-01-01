@@ -165,6 +165,145 @@ fn the_first_worktree_can_start_on_an_unborn_branch() {
 }
 
 #[test]
+fn index_hooks_see_the_same_checkout_as_git() {
+    let sample = project(&[("file", "public"), ("other", "clean")]);
+    fs::write(sample.repo.join("file"), "private").unwrap();
+    write_index_hook(
+        &sample.repo.join(".git/hooks"),
+        "echo \"$1 $2\" >> observed\ncat file other >> observed",
+    );
+    git(&sample.repo, &["worktree", "add", "../native", "HEAD"]);
+    sample.warm(&["worktree", "add", "../edit", "HEAD"]);
+    let root = sample.root.path();
+    let expected = fs::read_to_string(root.join("native/observed")).unwrap();
+    assert!(expected.contains("publicclean"), "{expected}");
+    assert_eq!(
+        fs::read_to_string(root.join("edit/observed")).unwrap(),
+        expected
+    );
+}
+
+#[test]
+fn a_branch_specific_index_hook_runs_after_checkout() {
+    let sample = project(&[("file", "committed")]);
+    fs::write(
+        sample.repo.join(".git/feature.config"),
+        "[core]\n hooksPath = ../hooks\n",
+    )
+    .unwrap();
+    write_index_hook(
+        &sample.root.path().join("hooks"),
+        "if test \"$1\" = 1; then cat file > generated; fi",
+    );
+    git(
+        &sample.repo,
+        &[
+            "config",
+            "includeIf.onbranch:feature.path",
+            "feature.config",
+        ],
+    );
+    sample.warm(&["worktree", "add", "-b", "feature", "../edit"]);
+    assert_eq!(
+        fs::read(sample.root.path().join("edit/generated")).unwrap(),
+        b"committed"
+    );
+}
+
+#[test]
+fn a_tracked_index_hook_sees_the_completed_checkout() {
+    let sample = project(&[("file", "public"), ("other", "clean")]);
+    let source = &sample.repo;
+    write_index_hook(
+        &source.join(".hooks"),
+        "if test \"$1\" = 1; then cat file > generated; fi",
+    );
+    git(source, &["add", ".hooks"]);
+    git(source, &["commit", "-qm", "track hook"]);
+    git(source, &["config", "core.hooksPath", ".hooks"]);
+    fs::write(source.join("file"), "private").unwrap();
+    sample.warm(&["worktree", "add", "../edit"]);
+    assert_eq!(
+        fs::read(sample.root.path().join("edit/generated")).unwrap(),
+        b"public"
+    );
+}
+
+#[test]
+fn interrupted_verification_cannot_leave_private_edits_for_git_add() {
+    use std::os::unix::process::ExitStatusExt;
+
+    let sample = project(&[("file", "public")]);
+    fs::write(sample.repo.join("file"), "private").unwrap();
+    let result = interrupt_checkout(&sample, "hash-object", r#"kill -TERM "$PPID"; exit 1"#);
+    assert_eq!(
+        result.status.signal(),
+        Some(rustix::process::Signal::TERM.as_raw()),
+        "{result:?}"
+    );
+
+    let checkout = sample.root.path().join("edit");
+    git(&checkout, &["add", "-A"]);
+    let staged = git(&checkout, &["diff", "--cached", "HEAD"]);
+    assert!(!staged.contains("private"), "{staged}");
+}
+
+#[test]
+fn checkout_preserves_an_edit_made_after_index_refresh() {
+    let sample = project(&[("file", "clean")]);
+    interrupt_checkout(&sample, "checkout-index", "echo changed > file");
+    assert_eq!(
+        fs::read(sample.root.path().join("edit/file")).unwrap(),
+        b"changed\n"
+    );
+}
+
+#[test]
+fn refresh_reports_the_conflicting_path() {
+    let sample = project(&[("file", "clean")]);
+    let result = interrupt_checkout(&sample, "update-index", "echo conflict > file");
+    let message = String::from_utf8_lossy(&result.stderr);
+    assert!(message.contains("file:"), "{message}");
+}
+
+#[test]
+fn ignore_stat_matches_git_for_both_cloned_and_checked_out_files() {
+    let sample = project(&[("file", "public"), ("other", "clean")]);
+    fs::write(sample.repo.join("file"), "private").unwrap();
+    git(&sample.repo, &["config", "core.ignoreStat", "true"]);
+    git(&sample.repo, &["worktree", "add", "../native", "HEAD"]);
+    sample.warm(&["worktree", "add", "../edit", "HEAD"]);
+
+    let root = sample.root.path();
+    let flags = ["ls-files", "-v"];
+    assert_eq!(
+        git(&root.join("edit"), &flags),
+        git(&root.join("native"), &flags)
+    );
+}
+
+#[test]
+fn a_locked_index_reports_the_failure_and_leaves_no_private_edits() {
+    let sample = project(&[("file", "public"), ("other", "clean")]);
+    fs::write(sample.repo.join("file"), "private").unwrap();
+    let result = interrupt_checkout(
+        &sample,
+        "update-index",
+        r#"touch "$(git rev-parse --git-path index).lock""#,
+    );
+    let message = String::from_utf8_lossy(&result.stderr);
+    let file = sample.root.path().join("edit/file");
+    if file.try_exists().unwrap() {
+        assert_eq!(fs::read(file).unwrap(), b"public");
+    }
+    assert!(message.contains("index.lock"), "{message}");
+    assert!(
+        message.contains("update-index") && message.contains("exit status"),
+        "{message}"
+    );
+}
+
+#[test]
 fn inherited_checkout_permissions_match_git() {
     let sample = project(&[("file", "committed")]);
     let root = sample.root.path();
@@ -586,6 +725,52 @@ fn checkout_handles_literal_paths_and_target_attributes_in_large_directories() {
     assert_eq!(fs::read(checkout.join(special)).unwrap(), b"one\r\n");
     assert_eq!(fs::read(checkout.join("src/file 73")).unwrap(), b"73");
     assert_eq!(git(&checkout, &["status", "--porcelain"]), "");
+}
+
+fn write_index_hook(directory: &std::path::Path, script: &str) {
+    fs::create_dir_all(directory).unwrap();
+    let hook = directory.join("post-index-change");
+    fs::write(&hook, format!("#!/bin/sh\n{script}\n")).unwrap();
+    fs::set_permissions(hook, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+fn interrupt_checkout(sample: &Sample, command: &str, action: &str) -> std::process::Output {
+    use std::{env, iter};
+
+    let root = sample.root.path();
+    let wrapper = root.join("git");
+    fs::write(
+        &wrapper,
+        format!(
+            r#"#!/bin/sh
+set -e
+export PATH="$ORIGINAL_PATH"
+for arg do
+    if [ "$arg" = {command} ]; then
+        cd ../edit
+        {action}
+        cd - >/dev/null
+        break
+    fi
+done
+exec git "$@"
+"#
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(wrapper, fs::Permissions::from_mode(0o755)).unwrap();
+    let original = env::var_os("PATH").unwrap();
+    let path =
+        env::join_paths(iter::once(root.to_owned()).chain(env::split_paths(&original))).unwrap();
+    let result = sample
+        .cmd()
+        .env("ORIGINAL_PATH", original)
+        .env("PATH", path)
+        .args(["worktree", "add", "../edit"])
+        .output()
+        .unwrap();
+    assert!(!result.status.success(), "{result:?}");
+    result
 }
 
 fn project(files: &[(&str, &str)]) -> Sample {
