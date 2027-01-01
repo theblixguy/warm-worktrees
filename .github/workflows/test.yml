@@ -49,7 +49,20 @@ jobs:
       - run: python3 .github/check-release.py
       - run: cargo fmt --all -- --check
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
-      - run: cargo test --locked
+
+      - name: Fetch the Git 2.98.0 source
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: git/git
+          ref: dec13ab65fd1479d0d70a320aeac692fd289dcf2
+          path: target/git
+          persist-credentials: false
+
+      - name: Run the tests with Git 2.98.0
+        run: |
+          make -C target/git -j4 prefix="$RUNNER_TEMP/git" NO_GETTEXT=1 NO_PERL=1 \
+            NO_TCLTK=1 NO_CURL=1 NO_OPENSSL=1 NO_RUST=1 install
+          PATH="$RUNNER_TEMP/git/bin:$PATH" cargo test --locked
 
       - name: Check settings reuse with JavaScript compilers
         run: |
