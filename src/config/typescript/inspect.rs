@@ -17,38 +17,94 @@ use std::{
     time::{Duration, Instant},
 };
 
+const MAX_SETTINGS_BYTES: usize = 4 * 1024 * 1024;
+
+// TypeScript can replace Node with the native compiler before buffered writes reach stdout.
+const REPORT_RUNTIME: &str = concat!(
+    "--import=\"data:text/javascript,",
+    "import { writeFileSync } from 'node:fs'; ",
+    "delete process.env.NODE_OPTIONS; ",
+    "const nul = String.fromCharCode(0); ",
+    "writeFileSync(1, process.platform + '-' + process.arch + nul + process.execPath + nul);\"",
+);
+
+pub(super) struct Inspection {
+    pub(super) settings: Result<Value>,
+    pub(super) identity: Option<Identity>,
+}
+
 impl Installation {
     pub(super) fn inspect(
-        &self,
+        self,
         cwd: &Path,
         args: &[String],
         env: &BTreeMap<String, String>,
-    ) -> Result<Value> {
-        let mut command = Command::new(&self.path);
-        command.args(args).arg("--showConfig");
-        read_json(command, cwd, env)
-    }
-}
-
-impl Identity {
-    pub(super) fn verified(&self, cwd: &Path, env: &BTreeMap<String, String>) -> bool {
-        self.matches_release() && self.uses_direct_node(cwd, env)
-    }
-
-    fn uses_direct_node(&self, cwd: &Path, env: &BTreeMap<String, String>) -> bool {
-        let mut command = Command::new(&self.node);
-        command.args([
-            "--print",
-            "JSON.stringify([process.execPath, process.platform + '-' + process.arch])",
-        ]);
-        let Ok(runtime) = read_json(command, cwd, env) else {
-            return false;
+    ) -> Inspection {
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let command = || {
+            let mut command = Command::new(&self.path);
+            command.args(args).arg("--showConfig");
+            command
         };
-        runtime == serde_json::json!([self.runtime, self.platform])
+        let mut output = Vec::new();
+        if let Some(identity) = self.identity
+            && identity.has_stock_entry()
+            && let Ok(path_limit) = usize::try_from(libc::PATH_MAX)
+        {
+            let mut probe = command();
+            probe.env("NODE_OPTIONS", REPORT_RUNTIME);
+            let limit = MAX_SETTINGS_BYTES + path_limit + identity.platform.len() + 2;
+            let result = capture(probe, cwd, env, &mut output, limit, deadline);
+            if let Some((platform, runtime, settings)) = runtime_report(&output)
+                && identity.platform.as_bytes() == platform
+                && identity.runtime.as_os_str().as_encoded_bytes() == runtime
+            {
+                return Inspection {
+                    settings: result.and_then(|()| parse_settings(settings)),
+                    identity: Some(identity),
+                };
+            }
+            // A launcher can change the compiler options when NODE_OPTIONS is set.
+            output.clear();
+        }
+
+        let result = capture(
+            command(),
+            cwd,
+            env,
+            &mut output,
+            MAX_SETTINGS_BYTES,
+            deadline,
+        );
+        Inspection {
+            settings: result.and_then(|()| parse_settings(&output)),
+            identity: None,
+        }
     }
 }
 
-fn read_json(mut command: Command, cwd: &Path, env: &BTreeMap<String, String>) -> Result<Value> {
+fn runtime_report(output: &[u8]) -> Option<(&[u8], &[u8], &[u8])> {
+    let mut fields = output.splitn(3, |byte| *byte == 0);
+    Some((fields.next()?, fields.next()?, fields.next()?))
+}
+
+fn parse_settings(bytes: &[u8]) -> Result<Value> {
+    ensure!(
+        bytes.len() <= MAX_SETTINGS_BYTES,
+        "Compiler settings too large"
+    );
+    Ok(serde_json::from_slice(bytes)?)
+}
+
+fn capture(
+    mut command: Command,
+    cwd: &Path,
+    env: &BTreeMap<String, String>,
+    output: &mut Vec<u8>,
+    limit: usize,
+    deadline: Instant,
+) -> Result<()> {
+    ensure!(Instant::now() < deadline, "Compiler inspection timed out");
     let (stdout, writer) = io::pipe()?;
     clear_repository_git_env(&mut command)?;
 
@@ -67,24 +123,23 @@ fn read_json(mut command: Command, cwd: &Path, env: &BTreeMap<String, String>) -
 
     drop(command);
 
-    let deadline = Instant::now() + Duration::from_secs(3);
-    let bytes = read_settings(stdout, deadline);
+    let result = read_settings(stdout, deadline, output, limit);
 
-    if bytes.is_err() {
+    if result.is_err() {
         let _ = group::send_signal(child.id(), Signal::KILL);
         let _ = child.wait();
     }
 
-    let bytes = bytes?;
-    wait_for_compiler(&mut child, deadline)?;
-
-    Ok(serde_json::from_slice(&bytes)?)
+    result?;
+    wait_for_compiler(&mut child, deadline)
 }
 
-fn read_settings(mut stdout: PipeReader, deadline: Instant) -> Result<Vec<u8>> {
-    const MAX_BYTES: usize = 4 * 1024 * 1024;
-
-    let mut data = Vec::new();
+fn read_settings(
+    mut stdout: PipeReader,
+    deadline: Instant,
+    data: &mut Vec<u8>,
+    limit: usize,
+) -> Result<()> {
     let mut chunk = [0; 8192];
 
     loop {
@@ -105,12 +160,9 @@ fn read_settings(mut stdout: PipeReader, deadline: Instant) -> Result<Vec<u8>> {
             Err(error) => return Err(error.into()),
         };
         if count == 0 {
-            return Ok(data);
+            return Ok(());
         }
-        ensure!(
-            data.len() + count <= MAX_BYTES,
-            "Compiler settings too large"
-        );
+        ensure!(data.len() + count <= limit, "Compiler settings too large");
 
         data.extend_from_slice(&chunk[..count]);
     }

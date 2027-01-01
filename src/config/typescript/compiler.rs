@@ -28,9 +28,9 @@ pub(super) struct Installation {
 
 pub(super) struct Identity {
     pub(super) key: String,
-    pub(super) node: PathBuf,
     pub(super) runtime: PathBuf,
     pub(super) platform: &'static str,
+    entry: ReleaseFile,
     files: Vec<ReleaseFile>,
 }
 
@@ -100,11 +100,8 @@ impl Identity {
         let runtime = node.canonicalize().ok()?;
         let platform = platform()?;
         let compiler_file = |file| release_file(release, root, "typescript", file);
-        let mut files = vec![
-            compiler_file("package.json")?,
-            compiler_file("bin/tsc")?,
-            compiler_file("lib/tsc.js")?,
-        ];
+        let entry = compiler_file("bin/tsc")?;
+        let mut files = vec![compiler_file("package.json")?, compiler_file("lib/tsc.js")?];
         if release.contains_key("typescript/lib/_tsc.js") {
             files.push(compiler_file("lib/_tsc.js")?);
         } else {
@@ -116,20 +113,35 @@ impl Identity {
                 release_file(release, &native, &package, "lib/tsc")?,
             ]);
         }
-        let key = hash_json(&(&node, &runtime, file_identity(&runtime).ok()?, &files)).ok()?;
+        let key = hash_json(&(
+            &node,
+            &runtime,
+            file_identity(&runtime).ok()?,
+            &entry,
+            &files,
+        ))
+        .ok()?;
         Some(Self {
             key,
-            node,
             runtime,
             platform,
+            entry,
             files,
         })
     }
 
+    pub(super) fn has_stock_entry(&self) -> bool {
+        self.entry.matches()
+    }
+
     pub(super) fn matches_release(&self) -> bool {
-        self.files
-            .iter()
-            .all(|file| checksum(&file.path).as_deref() == Some(file.expected))
+        self.files.iter().all(ReleaseFile::matches)
+    }
+}
+
+impl ReleaseFile {
+    fn matches(&self) -> bool {
+        checksum(&self.path).as_deref() == Some(self.expected)
     }
 }
 
