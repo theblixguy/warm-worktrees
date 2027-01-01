@@ -1,6 +1,8 @@
 #[path = "cli/review.rs"]
 mod review;
 mod support;
+#[path = "cli/worktree.rs"]
+mod worktree;
 
 use serde_json::Value;
 use std::{fs, io::Write, process::Stdio};

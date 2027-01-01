@@ -1,3 +1,4 @@
+mod add;
 mod commit_id;
 pub(crate) mod path;
 pub mod review;
