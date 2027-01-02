@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/worktrees-cargo.png" alt="Cargo compiles both greeting and hello in the direct build but only hello in the Warm build." width="100%" />
+  <img src="docs/assets/worktrees-cargo.png" alt="Cargo compiles both greeting and hello in the direct build. When Warm reuses the build checkout from main, Cargo recompiles only hello." width="100%" />
 </p>
 
 <h1 align="center">Warm</h1>
@@ -23,7 +23,7 @@
 
 ## Prerequisites
 
-You'll need Git and your project's usual build tools. Warm clones files when you run a pooled build, so keep your worktrees and its build checkouts on the same volume.
+You'll need Git, your project's usual build tools and a filesystem that supports copy-on-write clones.
 
 - On **macOS**, the default filesystem (APFS) supports file cloning.
 - On **Linux** (experimental), use a filesystem that supports reflinks, such as Btrfs or XFS with reflinks enabled.
@@ -52,13 +52,29 @@ You can also download an archive from [GitHub Releases](https://github.com/thebl
 
 ## Run your first build
 
-Create your worktrees in Git or your editor as usual, then put `warm run --` before your build or test command. For example, you can run the tests from any worktree in a Rust project with this command.
+You can use `warm run` in any Git worktree, including one you create with `warm worktree add`.
+
+### Reuse builds across worktrees
+
+Create your worktrees in Git or your editor as usual, then put `warm run --` before your build or test command. For example, when you run the tests in a Rust project, Cargo can reuse dependencies it built with Warm on another branch.
 
 ```sh
 warm run -- cargo test
 ```
 
 Warm recognises build directories for Cargo, SwiftPM and Xcode scheme builds without a configuration file. It can also find the build info for a single incremental TypeScript project when you run `tsc` directly. For a custom build, you can [tell Warm which paths to keep](docs/configuration.md#project-settings).
+
+### Create a worktree and build there
+
+You can use `warm worktree add` in place of `git worktree add` so unchanged tracked files share disk space across worktrees. Once you've [enabled nanosecond comparisons in Git 2.98 or later](GUIDE.md#choose-a-path-for-a-new-worktree), you can create a branch and run your usual commands in the new worktree.
+
+```sh
+warm worktree add -b feature/search ../search
+cd ../search
+cargo test
+```
+
+Here Cargo builds in the new worktree's own `target/` directory. You can also use [`warm run -- cargo test`](GUIDE.md#use-both-commands-together) from the same worktree to run the tests in a separate checkout that Warm can reuse across branches.
 
 ## How Warm works
 
