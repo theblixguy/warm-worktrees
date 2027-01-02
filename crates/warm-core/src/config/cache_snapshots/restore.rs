@@ -46,11 +46,6 @@ impl Plan<'_> {
 }
 
 impl CacheGroup {
-    /// Copies available caches at vacant destinations and returns the paths it installed.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error for an unsafe explicit destination, a lock failure or unsupported cloning.
     pub(in crate::config) fn restore(
         &self,
         repo: &Repo,
@@ -100,6 +95,13 @@ impl CacheGroup {
         };
 
         for name in candidates {
+            if self
+                .excluded
+                .iter()
+                .any(|output| paths::overlaps(&name, output))
+            {
+                continue;
+            }
             let published = saved.as_ref().and_then(|entries| entries.get(&name));
             match self.restore_entry(
                 &repo.source,
@@ -173,12 +175,7 @@ impl CacheGroup {
         let mut entries = BTreeMap::new();
         for item in manifest.entries {
             let name = item.name;
-            if self
-                .excluded
-                .iter()
-                .chain(&self.omit)
-                .any(|o| paths::overlaps(&name, o))
-            {
+            if self.omit.iter().any(|o| paths::overlaps(&name, o)) {
                 continue;
             }
 

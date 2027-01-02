@@ -6,6 +6,58 @@ use std::{
 };
 
 #[test]
+fn a_restored_cache_cannot_supply_a_missing_build_output() {
+    for output in ["cache/products", "cache/products/app", "cache"] {
+        let repo = project(r#"{copyToNewCheckouts: ["cache/products"]}"#);
+        put(&cache(&repo), "products/app", "old");
+        snapshot(&repo);
+        fs::remove_dir_all(cache(&repo)).unwrap();
+
+        let result = repo
+            .cmd()
+            .args(["run", "--output", output, "--", "true"])
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        let error = String::from_utf8_lossy(&result.stderr);
+        assert!(
+            error.contains(&format!("Build did not produce {output}")),
+            "{error}"
+        );
+        assert!(!cache(&repo).join("products/app").exists());
+    }
+}
+
+#[test]
+fn a_retry_restores_other_caches_without_returning_old_products() {
+    let repo = project(
+        r#"{
+            poolSize: 1,
+            copyToNewCheckouts: ["cache/products", "cache/objects"],
+            outputs: ["cache/products/app"]
+        }"#,
+    );
+    put(&cache(&repo), "products/app", "old");
+    put(&cache(&repo), "objects/data", "object");
+    let failed = repo.cmd().args(["run", "--", "false"]).output().unwrap();
+    assert_eq!(failed.status.code(), Some(1));
+    build(
+        &repo,
+        &[
+            "sh",
+            "-ec",
+            "test ! -e cache/products/app
+mkdir -p cache/products
+cp cache/objects/data cache/products/app",
+        ],
+    );
+    assert_eq!(
+        fs::read(cache(&repo).join("products/app")).unwrap(),
+        b"object"
+    );
+}
+
+#[test]
 fn saving_a_cache_reports_the_path_of_a_nested_special_file() {
     use rustix::fs::{CWD, Mode, mkfifoat};
 

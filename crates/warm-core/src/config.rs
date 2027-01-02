@@ -252,7 +252,10 @@ impl Config {
             discard_ignored: false,
             profile: profile.map(|p| p.executable.clone()),
             remarks: profile.and_then(|p| p.remarks.clone()),
-            explicit: cache_snapshots::CacheGroup::explicit(&self.copy_to_new_checkouts),
+            explicit: cache_snapshots::CacheGroup {
+                excluded: self.outputs.clone(),
+                ..cache_snapshots::CacheGroup::explicit(&self.copy_to_new_checkouts)
+            },
             inferred: cache_snapshots::CacheGroup::default(),
             compiler: None,
             env: self.environment(repo)?,
