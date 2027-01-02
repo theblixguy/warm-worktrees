@@ -25,6 +25,7 @@ use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::build::history::SkippedCache;
 use crate::repo::{Repo, source_files::SourceFiles};
 use arguments::executable_names;
 pub(crate) use cache_snapshots::{
@@ -57,7 +58,7 @@ pub struct Config {
     env: BTreeMap<String, String>,
 }
 
-/// Holds one build’s command, preparation steps and cache policy as Warm learns which paths it can reuse.
+/// The command, preparation steps and cache settings for a build checkout.
 #[derive(Debug)]
 pub struct Plan<'config> {
     pub(crate) command: Vec<String>,
@@ -65,6 +66,7 @@ pub struct Plan<'config> {
     config: &'config Config,
     pub(crate) reset_on_change: Vec<PathBuf>,
     pub(crate) inferred_retain: Vec<PathBuf>,
+    pub(crate) skipped_caches: Vec<SkippedCache>,
 
     tool_cache: cache_snapshots::CacheGroup,
     checkout: &'config Path,
@@ -229,12 +231,6 @@ impl Config {
         self.validate_outputs()
     }
 
-    /// Selects preparation steps from the requested command before applying profile defaults.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error for an empty command or if Warm cannot resolve the build environment or
-    /// profile paths.
     pub(crate) fn plan<'a>(
         &'a self,
         checkout: &'a Path,
@@ -245,7 +241,8 @@ impl Config {
         ensure!(!command.is_empty(), "Put -- before the build command.");
 
         let names = executable_names(repo.profiles, &repo.source, &repo.cwd, &command[0]);
-        let profile = applicable(&self.profiles, &names);
+        let selected = applicable(&self.profiles, &names);
+        let profile = selected.filter(|p| p.matches(command));
 
         let mut plan = Plan {
             command: command.to_vec(),
@@ -258,6 +255,7 @@ impl Config {
             retain: self.retain.clone(),
             reset_on_change: self.reset_paths().cloned().collect(),
             inferred_retain: Vec::new(),
+            skipped_caches: Vec::new(),
 
             tool_cache: cache_snapshots::CacheGroup::default(),
             checkout,
@@ -266,7 +264,7 @@ impl Config {
             products: output::Products::default(),
             discard_ignored: false,
             profile: profile.map(|p| p.executable.clone()),
-            remarks: profile.and_then(|p| p.remarks.clone()),
+            remarks: selected.and_then(|p| p.remarks.clone()),
             explicit: cache_snapshots::CacheGroup {
                 excluded: self.outputs.clone(),
                 ..cache_snapshots::CacheGroup::explicit(&self.copy_to_new_checkouts)
@@ -276,7 +274,7 @@ impl Config {
             env: self.environment(repo)?,
         };
 
-        if let Some(profile) = profile.filter(|p| p.matches(command)) {
+        if let Some(profile) = profile {
             profile.apply(repo, &mut plan, source)?;
         }
 

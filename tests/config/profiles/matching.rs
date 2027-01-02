@@ -126,6 +126,12 @@ fn direct_matching_command_injects_options_and_counts_exact_cache_remarks() {
     let report: Value = serde_json::from_str(&repo.warm(&["explain", "--json"])).unwrap();
     assert_eq!(report["cache"], json!({ "hits": 1, "misses": 1 }));
 
+    let stdout = build(&repo, &[tool.to_str().unwrap(), "-list"]);
+    assert!(stdout.starts_with("<-list>\n"));
+    let report: Value = serde_json::from_str(&repo.warm(&["explain", "--json"])).unwrap();
+    assert!(report["reuse"]["profile"].is_null());
+    assert_eq!(report["cache"], json!({ "hits": 1, "misses": 1 }));
+
     fs::copy(&tool, repo.repo.join("xcodebuild")).unwrap();
     let stdout = build(&repo, &["./xcodebuild", "-scheme", "app"]);
     assert!(stdout.starts_with("<-scheme>\n"));

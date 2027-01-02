@@ -1,4 +1,5 @@
 use super::{Cache, CacheCopy, Location, Manifest, Profile, Search, Source};
+use crate::build::history::SkippedCache;
 use crate::config::arguments::{arguments, option_value};
 use crate::config::cache_snapshots::{CacheGroup, CacheScope};
 use crate::config::{Config, Plan, environment::CACHE_DIRECTORY_PLACEHOLDER, paths};
@@ -169,30 +170,15 @@ impl Config {
         if paths::normalize(relative).is_err() {
             return Ok(false);
         }
-
         if self.retain.iter().any(|path| relative.starts_with(path)) {
             return Ok(true);
         }
 
-        let reserved = self
-            .retain
-            .iter()
-            .chain(&self.include_ignored)
-            .chain(&self.reset_on_revision_change);
-
-        if reserved
-            .chain(source_files)
-            .any(|path| paths::overlaps(relative, path))
-            || self.outputs.iter().any(|path| relative.starts_with(path))
-        {
-            return Ok(false);
-        }
-
-        let Ok(path) = paths::checked(&repo.source, relative) else {
-            return Ok(false);
-        };
-
-        if paths::metadata(&path)?.is_some_and(|entry| !entry.is_dir()) {
+        if let Some(reason) = self.cache_conflict(repo, relative, source_files)? {
+            plan.skipped_caches.push(SkippedCache {
+                path: relative.to_owned(),
+                reason,
+            });
             return Ok(false);
         }
 
@@ -202,6 +188,45 @@ impl Config {
         }
 
         Ok(true)
+    }
+
+    fn cache_conflict(
+        &self,
+        repo: &Repo,
+        relative: &Path,
+        source_files: &[PathBuf],
+    ) -> Result<Option<String>> {
+        let mut reserved = self
+            .retain
+            .iter()
+            .chain(&self.include_ignored)
+            .chain(&self.reset_on_revision_change);
+
+        if let Some(path) = reserved.find(|path| paths::overlaps(relative, path)) {
+            return Ok(Some(format!("project settings cover {}", path.display())));
+        }
+        if let Some(path) = self.outputs.iter().find(|path| relative.starts_with(path)) {
+            return Ok(Some(format!(
+                "overlaps requested output {}",
+                path.display()
+            )));
+        }
+        if let Some(path) = source_files
+            .iter()
+            .find(|path| paths::overlaps(relative, path))
+        {
+            return Ok(Some(format!("overlaps source file {}", path.display())));
+        }
+
+        let path = match paths::checked(&repo.source, relative) {
+            Ok(path) => path,
+            Err(error) => return Ok(Some(error.to_string())),
+        };
+
+        if paths::metadata(&path)?.is_some_and(|entry| !entry.is_dir()) {
+            return Ok(Some("expected a directory".into()));
+        }
+        Ok(None)
     }
 }
 
