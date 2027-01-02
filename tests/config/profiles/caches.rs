@@ -5,6 +5,29 @@ use serde_json::{Value, json};
 use std::fs;
 
 #[test]
+fn changing_diagnostics_and_checkout_preferences_preserves_the_build_cache() {
+    let mut config = json!({
+        "profiles": [{
+            "executable": "sh",
+            "caches": [{"directory": "cache"}],
+            "remarks": {"hit": "hit", "miss": "miss"}
+        }]
+    });
+    let repo = project(&config);
+    build(
+        &repo,
+        &["sh", "-ec", "mkdir cache; echo reused > cache/result"],
+    );
+
+    config["profiles"][0]["remarks"]["hit"] = json!("reused");
+    config["profiles"][0]["checkoutInputs"] = json!(["input"]);
+    fs::write(repo.repo.join("warm.json5"), config.to_string()).unwrap();
+    assert_eq!(build(&repo, &["sh", "-ec", "cat cache/result"]), "reused\n");
+    let report: Value = serde_json::from_str(&repo.warm(&["explain", "--json"])).unwrap();
+    assert_eq!(report["cache"], json!({"hits": 1, "misses": 0}));
+}
+
+#[test]
 fn retaining_derived_data_keeps_xcodes_default_path_without_copying_its_caches() {
     let repo = project(r#"{poolSize: 2, retain: ["DerivedData"]}"#);
     let tool = repo.root.path().join("xcodebuild");
