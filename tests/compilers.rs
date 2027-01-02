@@ -94,6 +94,35 @@ fn cargo_reuses_workspace_dependencies_when_a_nested_executable_changes() {
 }
 
 #[test]
+fn cargo_can_read_an_untracked_input_in_the_target_directory() {
+    let sample = Sample::new(&[
+        (
+            "Cargo.toml",
+            "[package]\nname='sample'\nversion='0.1.0'\nedition='2024'",
+        ),
+        (
+            "src/main.rs",
+            r#"fn main() { print!("{}", include_str!("../target/input.txt")); }"#,
+        ),
+    ]);
+    fs::create_dir(sample.repo.join("target")).unwrap();
+    for value in ["first", "edited"] {
+        fs::write(sample.repo.join("target/input.txt"), value).unwrap();
+        let result = sample.warm(&[
+            "run",
+            "--",
+            "cargo",
+            "run",
+            "--offline",
+            "--quiet",
+            "--target-dir",
+            "target",
+        ]);
+        assert_eq!(result, value);
+    }
+}
+
+#[test]
 fn swiftpm_tests_see_edited_sources_and_reuse_an_unchanged_dependency() {
     let sample = Sample::new(&[
         (

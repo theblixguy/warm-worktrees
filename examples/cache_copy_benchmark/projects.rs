@@ -4,56 +4,47 @@ use std::{fs, path::Path, process::Command};
 
 use super::{Build, Policy, Revision, Tool, typescript};
 
-/// Prepares the project and cache settings for the selected tool and revision.
-///
-/// # Errors
-///
-/// Returns an error for an unsupported policy or a fixture that cannot be written.
 pub(super) fn prepare(tool: Tool, policy: Policy, root: &Path, revision: Revision) -> Result<()> {
+    match policy {
+        Policy::Target => configure(root, "cargo", json!(true))?,
+        Policy::Entries => configure(root, "cargo", json!("entries"))?,
+        Policy::Out => configure(root, "swift", json!(["out"]))?,
+        Policy::Products => configure(
+            root,
+            "swift",
+            json!(["out/Products", "out/CompilationCache.noindex"]),
+        )?,
+        Policy::Selected => configure(
+            root,
+            "xcodebuild",
+            json!(["Build", "CompilationCache.noindex"]),
+        )?,
+        Policy::Cold if tool == Tool::Swift => configure(root, "swift", json!(false))?,
+        Policy::Direct | Policy::Default | Policy::Cold | Policy::BuildInfo | Policy::Outputs => (),
+    }
+
     match tool {
         Tool::Typecheck | Tool::Emit => typescript::prepare(root, revision, tool, policy),
-        Tool::Swift => {
-            if policy != Policy::Out {
-                let copy_setting = match policy {
-                    Policy::Products => json!(["out/Products", "out/CompilationCache.noindex"]),
-                    Policy::Direct | Policy::Cold => json!(false),
-                    _ => bail!("Unknown Swift cache policy"),
-                };
-                configure(root, "swift", Some(&copy_setting))?;
-            }
-
-            swift_project(root, revision)
-        }
-        Tool::Cargo => {
-            let copy_setting = (policy == Policy::Entries).then(|| json!("entries"));
-            configure(root, "cargo", copy_setting.as_ref())?;
-            cargo_project(root, revision)
-        }
-        Tool::Xcodebuild => {
-            let copy_setting =
-                (policy == Policy::Selected).then(|| json!(["Build", "CompilationCache.noindex"]));
-            configure(root, "xcodebuild", copy_setting.as_ref())
-        }
+        Tool::Swift => swift_project(root, revision),
+        Tool::Cargo => cargo_project(root, revision),
+        Tool::Xcodebuild => Ok(()),
     }
 }
 
-fn configure(root: &Path, executable: &str, copy_setting: Option<&Value>) -> Result<()> {
+fn configure(root: &Path, executable: &str, copy_setting: Value) -> Result<()> {
     let profiles: Vec<Value> = json5::from_str(include_str!("../../profiles.json5"))?;
     let mut profile = profiles
         .into_iter()
         .find(|p| p["executable"] == executable)
         .context("Missing bundled profile")?;
 
-    for cache in profile["caches"]
+    let cache = profile["caches"]
         .as_array_mut()
         .context("Missing cache rules")?
-    {
-        if let Some(copy_setting) = copy_setting
-            && let Some(setting) = cache.get_mut("copyToNewCheckouts")
-        {
-            setting.clone_from(copy_setting);
-        }
-    }
+        .iter_mut()
+        .find(|cache| cache["directory"].is_string())
+        .context("Missing default cache directory")?;
+    cache["copyToNewCheckouts"] = copy_setting;
 
     fs::write(
         root.join("warm.json5"),
@@ -200,13 +191,13 @@ pub(super) fn verify(
     Ok(None)
 }
 
-/// Checks the reported restore paths against the expectations for this tool and cache policy.
-///
-/// # Errors
-///
-/// Returns an error for an unexpected policy or set of restored caches.
-pub(super) fn check_restored_caches(tool: Tool, policy: Policy, restored: &[String]) -> Result<()> {
-    if matches!(tool, Tool::Cargo | Tool::Xcodebuild) {
+pub(super) fn check_restored_caches(
+    tool: Tool,
+    policy: Policy,
+    original: &Path,
+    restored: &[String],
+) -> Result<()> {
+    if tool == Tool::Xcodebuild || policy == Policy::Entries {
         ensure!(
             restored.is_empty() == (policy == Policy::Direct),
             "Unexpected restored cache paths: {restored:?}"
@@ -215,7 +206,14 @@ pub(super) fn check_restored_caches(tool: Tool, policy: Policy, restored: &[Stri
     }
 
     let expected: &[&str] = match policy {
-        Policy::Direct | Policy::Cold => &[],
+        Policy::Default if tool == Tool::Swift => &[
+            ".build/out/CompilationCache.noindex",
+            ".build/out/ModuleCache.noindex",
+            ".build/out/SDKExplicitPrecompiledModules",
+            ".build/out/SDKStatCaches.noindex",
+        ],
+        Policy::Direct | Policy::Cold | Policy::Default => &[],
+        Policy::Target => &["target"],
         Policy::Out => &[".build/out"],
         Policy::Products => &[".build/out/CompilationCache.noindex", ".build/out/Products"],
         Policy::BuildInfo => &["dist/state.tsbuildinfo"],
@@ -223,6 +221,11 @@ pub(super) fn check_restored_caches(tool: Tool, policy: Policy, restored: &[Stri
         _ => bail!("Unexpected cache policy"),
     };
 
+    let expected: Vec<_> = expected
+        .iter()
+        .copied()
+        .filter(|path| tool != Tool::Swift || original.join(path).is_dir())
+        .collect();
     let mut actual: Vec<_> = restored.iter().map(String::as_str).collect();
     actual.sort_unstable();
     ensure!(

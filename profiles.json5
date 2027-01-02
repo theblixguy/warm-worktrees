@@ -33,7 +33,6 @@
           { env: "CARGO_BUILD_TARGET_DIR" },
         ],
         directory: "target",
-        copyToNewCheckouts: true,
         manifest: {
           name: "Cargo.toml",
           locationOption: ["--manifest-path", "-m"],
@@ -56,7 +55,12 @@
           { option: "--build-path" },
         ],
         directory: ".build",
-        copyToNewCheckouts: ["out"],
+        copyToNewCheckouts: [
+          "out/CompilationCache.noindex",
+          "out/ModuleCache.noindex",
+          "out/SDKStatCaches.noindex",
+          "out/SDKExplicitPrecompiledModules",
+        ],
         manifest: { name: "Package.swift", locationOption: "--package-path" },
       },
     ],
