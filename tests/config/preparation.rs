@@ -6,7 +6,7 @@ use std::{
 };
 
 #[test]
-fn changing_pool_capacity_reuses_completed_preparation() {
+fn preparation_depends_on_its_settings_and_inputs() {
     let mut config = json!({
         "poolSize": 1,
         "prepare": [{
@@ -16,12 +16,25 @@ fn changing_pool_capacity_reuses_completed_preparation() {
         }]
     });
     let sample = project(&config);
-    let read_runs = || build(&sample, &["cat", "out/runs"]);
-    assert_eq!(read_runs(), ".");
-
+    let run = |settings: &serde_json::Value| {
+        fs::write(sample.repo.join("warm.json5"), settings.to_string()).unwrap();
+        build(&sample, &["cat", "out/runs"])
+    };
+    assert_eq!(run(&config), ".");
     config["poolSize"] = json!(2);
-    fs::write(sample.repo.join("warm.json5"), config.to_string()).unwrap();
-    assert_eq!(read_runs(), ".", "pool capacity only affects scheduling");
+    assert_eq!(run(&config), ".");
+    config["profiles"] = json!([{"executable": "cat", "caches": [{"directory": "objects"}]}]);
+    assert_eq!(run(&config), ".");
+
+    fs::write(sample.repo.join("input"), "changed").unwrap();
+    assert_eq!(run(&config), "..");
+    config["env"] = json!({"VARIANT":"release"});
+    assert_eq!(run(&config), "...");
+
+    config["prepare"][0]["inputs"] = json!(["warm.json5"]);
+    assert_eq!(run(&config), "....");
+    config["profiles"][0]["caches"][0]["directory"] = json!("other");
+    assert_eq!(run(&config), ".....");
 }
 
 #[test]

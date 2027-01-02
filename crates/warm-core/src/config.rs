@@ -299,6 +299,21 @@ impl Config {
         Ok(serde_json::to_value(self)?.to_string())
     }
 
+    pub(crate) fn preparation_key(&self) -> Result<Option<String>> {
+        if self.prepare.is_empty() {
+            return Ok(None);
+        }
+        hash_json(&(
+            &self.prepare,
+            &self.env,
+            &self.include_ignored,
+            &self.retain,
+            &self.copy_to_new_checkouts,
+            &self.reset_on_revision_change,
+        ))
+        .map(Some)
+    }
+
     fn reset_paths(&self) -> impl Iterator<Item = &PathBuf> {
         self.reset_on_revision_change.iter().chain(&self.outputs)
     }

@@ -10,17 +10,13 @@ use crate::mirror::files;
 use crate::repo::{CommitId, Repo};
 use serde_json::value::RawValue;
 
-/// The build state a checkout can reuse on its next run.
-///
-/// Warm removes this record before synchronising the checkout. It writes a new one after
-/// the command succeeds and Warm finishes delivering outputs and saving caches.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LastSuccessfulBuild {
-    /// Fingerprint of the commit and the source inputs copied or reused in the checkout.
     pub(crate) signature: String,
-    /// Serialised build settings used to decide whether the checkout can keep its outputs.
     pub(crate) policy: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) preparation_key: Option<String>,
     #[serde(default)]
     pub(crate) outputs: Vec<PathBuf>,
     pub(crate) has_output_manifest: Option<bool>,
@@ -29,7 +25,6 @@ pub(crate) struct LastSuccessfulBuild {
     pub(crate) commit: CommitId,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) branch: Option<String>,
-    /// Matches a command and its profile’s checkout inputs when choosing among available checkouts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) preference: Option<String>,
 }
@@ -128,6 +123,7 @@ fn a_tool_named_commit_cannot_replace_the_git_revision() {
     let build = LastSuccessfulBuild {
         signature: "b".repeat(64),
         policy: String::new(),
+        preparation_key: None,
         outputs: Vec::new(),
         has_output_manifest: Some(false),
         inferred_retain: Vec::new(),
