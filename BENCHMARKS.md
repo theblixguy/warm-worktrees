@@ -4,7 +4,9 @@ We benchmarked a release build of Warm on an M3 Max Mac with a dedicated APFS vo
 
 ## Builds across worktrees
 
-We built the project from scratch in worktree A, then edited a file and ran the build again. When we switched to worktree B, Warm could reuse the build checkout and its previous output. For worktree C we wanted to time the first build in a new checkout, so we temporarily locked the existing build checkouts. Warm skipped them just as it would if other builds were using them. The times include preparing the checkout, running the command and copying back any requested outputs.
+We built the project from scratch in worktree A, then edited a file and ran the build again. When we switched to worktree B, Warm could reuse the build checkout and its previous output. For worktree C we temporarily locked the existing build checkouts so we could time the first build in a new one. The times include checkout preparation, the build itself and the time to copy back any requested outputs.
+
+The results for fresh checkouts reflect the cache settings we used for these runs. Warm copied Cargo's `target/` and SwiftPM's `.build/out/` into each new checkout. With the [current defaults](docs/build-tools.md), Warm keeps `target/` in its original checkout and copies only the compiler and SDK caches from `.build/out/`.
 
 | Project | From scratch | Edit in A | Switch to B | Fresh checkout for C |
 | --- | ---: | ---: | ---: | ---: |

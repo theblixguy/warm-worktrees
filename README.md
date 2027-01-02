@@ -58,7 +58,7 @@ Create your worktrees in Git or your editor as usual, then put `warm run --` bef
 warm run -- cargo test
 ```
 
-Warm recognises build directories for Cargo, SwiftPM and Xcode scheme builds without a configuration file. It can also find the build info for a single incremental TypeScript project when you run `tsc` directly. For a custom build, you can [tell Warm which paths to keep](GUIDE.md#project-settings).
+Warm recognises build directories for Cargo, SwiftPM and Xcode scheme builds without a configuration file. It can also find the build info for a single incremental TypeScript project when you run `tsc` directly. For a custom build, you can [tell Warm which paths to keep](docs/configuration.md#project-settings).
 
 ## How Warm works
 
@@ -70,24 +70,28 @@ We built each project in one worktree, then switched to another with a different
 
 ![After the worktree switch, builds with Warm took 63.8% to 77.9% less time and used 45.4% to 50.5% less disk space across Firefox for iOS, SwiftSyntax, ripgrep and VS Code.](docs/assets/worktree-switch-benchmarks.png)
 
-All worktrees in a repository share the same pool of build checkouts. If you're testing two fixes at once or have agents working on separate branches, you can [run the builds in parallel](GUIDE.md#set-build-and-disk-limits) in separate checkouts. Warm uses copy-on-write clones for your saved files and [reusable caches](GUIDE.md#start-a-new-checkout-with-an-existing-cache), so the copies share disk space until they change.
+All worktrees in a repository share the same pool of build checkouts. If you want to test two fixes at once or have agents on separate branches, you can [run the builds in parallel](docs/configuration.md#set-build-and-disk-limits) in separate checkouts. Warm uses copy-on-write clones for your saved files and [reusable caches](docs/build-tools.md), so the copies share disk space until they change.
 
 If you usually rebuild in one worktree, your build tool has its previous output and you're better off building there directly. Building directly also works well across worktrees if your build tool can fetch most of the outputs it needs from a shared cache. For example, if you use [Bazel's remote cache](https://bazel.build/remote/caching), Bazel can reuse those outputs when you build on a new branch.
 
 ## User guide
 
-The [user guide](GUIDE.md) includes a [configuration reference](GUIDE.md#configuration-reference) and covers other ways to use Warm.
+The [user guide](GUIDE.md) covers other ways to use Warm.
 
 - [Build directly in your editor with a cache from another worktree](GUIDE.md#keep-a-worktree-open-in-your-editor)
 - [Run a watcher or Git hook in your own worktree](GUIDE.md#run-in-your-own-worktree)
 - [Copy build products back to your worktree](GUIDE.md#return-files-from-a-build)
 - [Install dependencies or generate files before a build](GUIDE.md#prepare-a-build-checkout)
 
+You can find all the settings for `warm.json5` in the [configuration reference](docs/configuration.md). If a build takes longer than you expected, the [troubleshooting guide](docs/troubleshooting.md) explains what to look for in `warm explain`.
+
+For help with a command, run `warm --help` or `warm run --help`. If you need the command names and options in a script, use `warm commands --json`.
+
 ## Development
 
 We welcome bug reports and feature requests. See the [contributing guide](CONTRIBUTING.md) for details. Warm does not accept external pull requests.
 
-Run `cargo run --bin warm -- <arguments>` to try a change from your checkout. The [development guide](GUIDE.md#development) covers the tests, formatter, linter and release build.
+Run `cargo run --bin warm -- <arguments>` to try a change from your checkout. The [development guide](CONTRIBUTING.md#development) covers the tests, formatter, linter and release build.
 
 ## Licence
 
