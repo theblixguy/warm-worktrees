@@ -1,0 +1,7 @@
+ci:
+  - '**'
+  - '!**/*.md'
+  - '!docs/assets/*.png'
+  - '!bench/results/**/*.json'
+  - '!.github/ISSUE_TEMPLATE/*.yml'
+  - '!.github/dependabot.yml'

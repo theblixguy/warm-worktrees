@@ -15,29 +15,23 @@ jobs:
     if: github.ref_type != 'tag'
     runs-on: ubuntu-24.04
     outputs:
-      skip_tests: ${{ steps.diff.outputs.skip_tests }}
+      ci: ${{ steps.filter.outputs.ci }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 2
           persist-credentials: false
-      - id: diff
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if git diff --quiet --no-renames "$BASE" HEAD -- . \
-            ':(exclude,glob)**/*.md' \
-            ':(exclude,glob)docs/assets/*.png' \
-            ':(exclude,glob)bench/results/**/*.json' \
-            ':(exclude,glob).github/ISSUE_TEMPLATE/*.yml' \
-            ':(exclude).github/dependabot.yml'; then
-            echo 'skip_tests=true' >> "$GITHUB_OUTPUT"
-          fi
+      - id: filter
+        uses: dorny/paths-filter@v4.0.3
+        with:
+          token: ''
+          predicate-quantifier: some-with-excludes
+          filters: .github/ci-paths.yml
 
   macos:
     name: Rust (macos-latest)
     needs: changes
-    if: &run-tests ${{ !cancelled() && needs.changes.outputs.skip_tests != 'true' }}
+    if: &run-tests ${{ !cancelled() && needs.changes.outputs.ci != 'false' }}
     runs-on: macos-latest
     steps: &test-steps
       - name: Check out code
