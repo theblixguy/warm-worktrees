@@ -10,14 +10,36 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Rust (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, ubuntu-24.04]
-    runs-on: ${{ matrix.os }}
+  changes:
+    name: Check changed files
+    if: github.ref_type != 'tag'
+    runs-on: ubuntu-24.04
+    outputs:
+      skip_tests: ${{ steps.diff.outputs.skip_tests }}
     steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git diff --quiet --no-renames "$BASE" HEAD -- . \
+            ':(exclude,glob)**/*.md' \
+            ':(exclude,glob)docs/assets/*.png' \
+            ':(exclude,glob)bench/results/**/*.json' \
+            ':(exclude,glob).github/ISSUE_TEMPLATE/*.yml' \
+            ':(exclude).github/dependabot.yml'; then
+            echo 'skip_tests=true' >> "$GITHUB_OUTPUT"
+          fi
+
+  macos:
+    name: Rust (macos-latest)
+    needs: changes
+    if: &run-tests ${{ !cancelled() && needs.changes.outputs.skip_tests != 'true' }}
+    runs-on: macos-latest
+    steps: &test-steps
       - name: Check out code
         uses: actions/checkout@v7.0.1
         with:
@@ -75,3 +97,10 @@ jobs:
       - run: cargo package --workspace --locked --target-dir "$RUNNER_TEMP/warm-package"
       - run: cargo install --locked --path . --root "$RUNNER_TEMP/warm-install"
       - run: '"$RUNNER_TEMP/warm-install/bin/warm" --version'
+
+  linux:
+    name: Rust (ubuntu-24.04)
+    needs: changes
+    if: *run-tests
+    runs-on: ubuntu-24.04
+    steps: *test-steps
