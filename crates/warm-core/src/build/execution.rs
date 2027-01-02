@@ -79,6 +79,7 @@ impl Build<'_> {
             retain: plan.retain.clone(),
             reset_on_change: plan.reset_on_change.clone(),
             restored_caches,
+            skipped_caches: std::mem::take(&mut plan.skipped_caches),
             ..Reuse::default()
         });
         let execution = timed(&mut r.build_ms, || {

@@ -62,7 +62,6 @@ pub(crate) struct Sync {
     pub(crate) cleared: Vec<PathBuf>,
 }
 
-/// The profile, cache paths and preparation decisions used for a build.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Reuse {
@@ -71,10 +70,18 @@ pub(crate) struct Reuse {
     pub(crate) reset_on_change: Vec<PathBuf>,
     pub(crate) preparation: Vec<Preparation>,
     pub(crate) restored_caches: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) skipped_caches: Vec<SkippedCache>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) compiler_inspection_error: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) compiler_settings_reused: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub(crate) struct SkippedCache {
+    pub(crate) path: PathBuf,
+    pub(crate) reason: String,
 }
 
 /// Records whether a preparation step needed to run and, if so, why.
@@ -316,6 +323,12 @@ fn explain(r: &Report) -> Result<()> {
         }
         if !reuse.restored_caches.is_empty() {
             row("Restored cache", &paths(&reuse.restored_caches));
+        }
+        for skipped in &reuse.skipped_caches {
+            row(
+                "Skipped cache",
+                &format!("{} ({})", skipped.path.display(), skipped.reason),
+            );
         }
 
         for step in &reuse.preparation {

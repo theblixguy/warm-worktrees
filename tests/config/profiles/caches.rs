@@ -52,6 +52,37 @@ printf saved > "$dir/previous""#,
 }
 
 #[test]
+fn explain_distinguishes_a_source_conflict_from_a_non_matching_command() {
+    let repo = project(
+        r#"{profiles:[{executable:"cat",when:{flags:["-n"]},caches:[{directory:"objects"}]}]}"#,
+    );
+    fs::create_dir(repo.repo.join("objects")).unwrap();
+    fs::write(repo.repo.join("objects/input"), "source").unwrap();
+    assert!(build(&repo, &["cat", "-n", "objects/input"]).ends_with("source"));
+    let explanation = repo.warm(&["explain"]);
+    assert!(
+        explanation.contains("objects/input") && explanation.contains("source file"),
+        "{explanation}"
+    );
+    let report: Value = serde_json::from_str(&repo.warm(&["explain", "--json"])).unwrap();
+    assert_eq!(report["reuse"]["retain"], json!([]));
+    assert_eq!(report["reuse"]["skippedCaches"][0]["path"], "objects");
+
+    assert_eq!(build(&repo, &["cat", "objects/input"]), "source");
+    let explanation = repo.warm(&["explain"]);
+    assert!(
+        !explanation.contains("Skipped cache") && !explanation.contains("Profile "),
+        "{explanation}"
+    );
+
+    fs::remove_file(repo.repo.join("objects/input")).unwrap();
+    build(&repo, &["cat", "-n", "input"]);
+    let report: Value = serde_json::from_str(&repo.warm(&["explain", "--json"])).unwrap();
+    assert_eq!(report["reuse"]["retain"], json!(["objects"]));
+    assert!(report["reuse"].get("skippedCaches").is_none());
+}
+
+#[test]
 fn manifest_discovery_stops_at_checkout_and_finds_the_nearest_match() {
     let repo = project(
         r#"{
