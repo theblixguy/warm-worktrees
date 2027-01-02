@@ -47,6 +47,7 @@ enum Tool {
 enum Policy {
     Direct,
     Default,
+    Target,
     Selected,
     Entries,
     Cold,
@@ -142,12 +143,14 @@ struct Report<'a> {
 
 impl Tool {
     fn policies(self, round: usize) -> Vec<Policy> {
-        use Policy::{BuildInfo, Cold, Default, Direct, Entries, Out, Outputs, Products, Selected};
+        use Policy::{
+            BuildInfo, Cold, Default, Direct, Entries, Out, Outputs, Products, Selected, Target,
+        };
 
         let mut policies = match self {
-            Self::Cargo => vec![Direct, Default, Entries],
+            Self::Cargo => vec![Direct, Default, Target, Entries],
             Self::Xcodebuild => vec![Direct, Default, Selected],
-            Self::Swift => vec![Direct, Cold, Products, Out],
+            Self::Swift => vec![Direct, Default, Cold, Products, Out],
             Self::Typecheck => vec![Direct, Cold, BuildInfo],
             Self::Emit => vec![Direct, Cold, Outputs],
         };
@@ -307,7 +310,12 @@ fn measure(
     let bytes = before
         .map(|start| support::settled_free_bytes(&root).map(|end| start - end))
         .transpose()?;
-    projects::check_restored_caches(tool, policy, &edited_build.restored_caches)?;
+    projects::check_restored_caches(
+        tool,
+        policy,
+        &original_build.checkout,
+        &edited_build.restored_caches,
+    )?;
 
     let compiler = original_work
         .zip(edited_work)

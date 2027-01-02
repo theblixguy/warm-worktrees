@@ -5,6 +5,30 @@ use serde_json::{Value, json};
 use std::fs;
 
 #[test]
+fn retaining_derived_data_keeps_xcodes_default_path_without_copying_its_caches() {
+    let repo = project(r#"{poolSize: 2, retain: ["DerivedData"]}"#);
+    let tool = repo.root.path().join("xcodebuild");
+    executable(
+        &tool,
+        r#"test "$1" = -derivedDataPath && test "$2" = DerivedData || exit 1
+dir="$2/SDKStatCaches.noindex"
+mkdir -p "$dir"
+if test -f "$dir/previous"; then cat "$dir/previous"; fi
+printf saved > "$dir/previous""#,
+    );
+    let run = || build(&repo, &[tool.to_str().unwrap(), "-scheme", "Sample"]);
+    assert_eq!(run(), "");
+    assert_eq!(run(), "saved");
+
+    let report: Value = serde_json::from_str(&repo.warm(&["explain", "--json"])).unwrap();
+    git(
+        &repo.repo,
+        &["worktree", "lock", report["checkout"].as_str().unwrap()],
+    );
+    assert_eq!(run(), "");
+}
+
+#[test]
 fn manifest_discovery_stops_at_checkout_and_finds_the_nearest_match() {
     let repo = project(
         r#"{
@@ -165,44 +189,87 @@ fn inferred_cache_cannot_contain_or_traverse_a_staged_deletion() {
 }
 
 #[test]
-fn new_checkouts_restore_only_the_selected_tools_relative_cache() {
+fn cargo_reuses_the_target_directory_only_in_the_same_checkout() {
     let repo = project("{}");
     let tool = repo.root.path().join("cargo");
     executable(
         &tool,
-        "mkdir -p objects; if test -f objects/value; then cat objects/value; fi; printf built > objects/value",
+        r#"if test -f cache/owner; then cat cache/owner; fi
+mkdir -p cache
+printf '%s' "$PWD" > cache/owner"#,
     );
-    fs::create_dir(repo.repo.join("pkg")).unwrap();
-    fs::write(repo.repo.join("pkg/Cargo.toml"), "").unwrap();
-
-    let pkg = repo.repo.join("pkg");
+    let cargo = tool.to_str().unwrap();
     let run = || {
         repo.warm(&[
             "run",
-            "--from",
-            pkg.to_str().unwrap(),
+            "--raw",
             "--",
-            tool.to_str().unwrap(),
-            "check",
+            cargo,
+            "build",
             "--target-dir",
-            "objects",
+            "cache",
         ])
     };
+    fs::create_dir(repo.repo.join("cache")).unwrap();
+    fs::write(repo.repo.join("cache/owner"), "source").unwrap();
     assert_eq!(run(), "");
+
+    let report: Value = serde_json::from_str(&repo.warm(&["explain", "--json"])).unwrap();
+    let first = report["checkout"].as_str().unwrap();
+    fs::write(repo.repo.join("input"), "edited").unwrap();
+    assert_eq!(run(), first);
+    fs::remove_dir_all(repo.repo.join("cache")).unwrap();
+    git(&repo.repo, &["worktree", "lock", first]);
+    assert_eq!(run(), "");
+}
+
+#[test]
+fn swift_restores_compiler_caches_without_previous_products() {
+    let repo = project("{}");
+    let tool = repo.root.path().join("swift");
+    executable(
+        &tool,
+        r#"mkdir -p objects/out
+cd objects/out
+for file in ModuleCache.noindex/module Products/app; do
+    if test -f "$file"; then cat "$file"; fi
+    mkdir -p "$(dirname "$file")"
+    echo "$file" > "$file"
+done"#,
+    );
+    let pkg = repo.repo.join("pkg");
+    fs::create_dir(&pkg).unwrap();
+    let run = || {
+        success(
+            repo.cmd()
+                .current_dir(&pkg)
+                .env_remove("SWIFTPM_BUILD_DIR")
+                .args([
+                    "run",
+                    "--",
+                    tool.to_str().unwrap(),
+                    "build",
+                    "--scratch-path",
+                    "objects",
+                ])
+                .output()
+                .unwrap(),
+        )
+    };
+    assert_eq!(run(), "");
+    assert_eq!(run(), "ModuleCache.noindex/module\nProducts/app\n");
 
     let report: Value = serde_json::from_str(&repo.warm(&["explain", "--json"])).unwrap();
     git(
         &repo.repo,
         &["worktree", "lock", report["checkout"].as_str().unwrap()],
     );
-    assert_eq!(run(), "built");
+    assert_eq!(run(), "ModuleCache.noindex/module\n");
 
     let fresh: Value = serde_json::from_str(&repo.warm(&["explain", "--json"])).unwrap();
-    assert_eq!(fresh["reuse"]["restoredCaches"], json!(["pkg/objects"]));
+    let restored = json!(["pkg/objects/out/ModuleCache.noindex"]);
+    assert_eq!(fresh["reuse"]["restoredCaches"], restored);
     let history: Value = serde_json::from_str(&repo.warm(&["history", "--json"])).unwrap();
-    assert_eq!(
-        history[0]["reuse"]["restoredCaches"],
-        json!(["pkg/objects"])
-    );
+    assert_eq!(history[0]["reuse"]["restoredCaches"], restored);
     assert_eq!(history[1]["reuse"]["restoredCaches"], json!([]));
 }
