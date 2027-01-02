@@ -706,7 +706,7 @@ dependencies = [
 
 [[package]]
 name = "warm-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "brace-expansion",
@@ -732,7 +732,7 @@ dependencies = [
 
 [[package]]
 name = "warm-typescript"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "digest-io",
@@ -749,7 +749,7 @@ dependencies = [
 
 [[package]]
 name = "warm-worktrees"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "clap",
