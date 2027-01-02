@@ -16,6 +16,7 @@ include = [
     "/README.md",
     "/CONTRIBUTING.md",
     "/GUIDE.md",
+    "/docs/*.md",
     "/BENCHMARKS.md",
     "/bench/results/",
     "/docs/assets/worktree-switch-benchmarks.png",
