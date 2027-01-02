@@ -2,22 +2,63 @@
 
 You can use Warm from any Git worktree without a configuration file.
 
-Put `warm run --` before your usual build or test command. For example, in a Rust project you can run the tests and check what Warm reused.
+Use [`warm run`](#build-across-related-worktrees) to reuse builds across worktrees. You can also [create a worktree with `warm worktree add`](#choose-a-path-for-a-new-worktree) and build there as usual, or [use both commands together](#use-both-commands-together).
+
+## Build across related worktrees
+
+Put `warm run --` before your usual build or test command. For example, in a Rust project you can run the tests on `main` and check what Warm reused.
 
 ```sh
 warm run -- cargo test
 warm explain
 ```
 
-## Build across related worktrees
-
-Warm copies your saved files into a separate Git worktree called a _build checkout_ and runs `cargo test` there. Both worktrees need to be on the same volume so Warm can [clone the files](docs/troubleshooting.md#file-cloning-fails).
+Warm [clones your saved files](docs/troubleshooting.md#file-cloning-fails) into a separate Git worktree called a _build checkout_ and runs `cargo test` there.
 
 Your first build with Warm can take as long as a clean build because Cargo now has a separate `target/` directory in the build checkout. If you switch to another worktree in the same repository and repeat the command, Warm can use the same checkout and Cargo can reuse the dependencies it built there.
 
 The output of `warm explain` shows which checkout Warm used and which paths it kept. The [build tool guide](docs/build-tools.md) explains what Cargo, SwiftPM, Xcode and TypeScript can reuse.
 
-All worktrees in a repository share a pool of build checkouts. If you test two changes at once, Warm uses a separate checkout for each build. The [default limit](docs/configuration.md#set-build-and-disk-limits) is three builds at a time across all your repositories. You can check the queue with `warm status`.
+## Choose a path for a new worktree
+
+You can use `warm worktree add` in place of `git worktree add` so the two worktrees share disk space for unchanged tracked files. Warm clones files that match the requested revision and leaves Git to check out files that differ, need a line ending conversion or come from another filesystem.
+
+For `warm worktree add`, use Git 2.98 or later with nanosecond support in your terminal, editor and any other tool that accesses the worktree. Without that precision, Git can miss an edit that preserves a file's size and modification time.
+
+Keep the default settings for `core.trustctime` (`true`) and `core.checkStat` (`default`). To enable nanosecond comparisons, run this command once in your repository.
+
+```sh
+git config core.useNanosec true
+```
+
+Choose a path outside your worktree on the same volume. The parent directory must exist and the filesystem must support copy-on-write clones. For example, you can create `../search` on a new branch called `feature/search` and run the tests there.
+
+```sh
+warm worktree add -b feature/search ../search
+cd ../search
+cargo test
+```
+
+Cargo starts with a fresh `target/` directory in the new worktree. Warm copies a [cache from your original worktree](#keep-a-worktree-open-in-your-editor) only if you ask it to.
+
+For an existing branch, use `warm worktree add ../search feature/search`. If [worktree creation fails](docs/troubleshooting.md#worktree-creation-fails), check `warm worktree list` before you try again.
+
+## Use both commands together
+
+You can build and debug your app in your editor and use `warm run` for the test suite. In the new worktree, repeat the commands you ran on `main`.
+
+```sh
+warm run -- cargo test
+warm explain
+```
+
+If Warm reuses the build checkout from `main`, you'll see `target/` under `Kept during sync` in `warm explain`. Cargo can reuse the dependencies it built there while your editor continues to use the new worktree's own `target/` directory.
+
+When you're finished, run `warm worktree remove ../search` from the original worktree.
+
+## Run builds in parallel
+
+All worktrees in a repository share a pool of build checkouts. If you start two builds at once with `warm run`, Warm uses a separate checkout for each build. The [default limit](docs/configuration.md#set-build-and-disk-limits) is three builds at a time across all your repositories. You can check the queue with `warm status`.
 
 ## Return files from a build
 
@@ -81,34 +122,9 @@ If the installation depends on a project `.npmrc`, add it to `inputs` too. The [
 
 ## Keep a worktree open in your editor
 
-You can choose where to put a new worktree with `warm worktree add` or let Warm [reuse a worktree](#reuse-a-managed-editing-worktree) with `warm acquire`. In both cases you can build directly in your editor or use `warm run` to build in the shared pool.
+You can choose where to put a new worktree with [`warm worktree add`](#choose-a-path-for-a-new-worktree) or let Warm [reuse a worktree](#reuse-a-managed-editing-worktree) with `warm acquire`.
 
 The [built-in profiles](docs/build-tools.md) apply to builds in the pool. If you build directly in your editor and want a cache from your original worktree, commit the [`copyToNewCheckouts` setting](docs/configuration.md#start-a-new-checkout-with-an-existing-cache) before you create the branch so both worktrees list the cache.
-
-### Choose a path for a new worktree
-
-For `warm worktree add`, use Git 2.98 or later with nanosecond support in your terminal, editor and any other tool that accesses the worktree. Without that precision, Git can miss an edit that preserves a file's size and modification time.
-
-Keep the default settings for `core.trustctime` (`true`) and `core.checkStat` (`default`). To enable nanosecond comparisons, run this command once in your repository.
-
-```sh
-git config core.useNanosec true
-```
-
-Choose a path outside your worktree on the same volume. The parent directory must exist and the filesystem must support copy-on-write clones. For example, you can create `../search` on a new branch called `feature/search`.
-
-```sh
-warm worktree add -b feature/search ../search
-cd ../search
-```
-
-For an existing branch, use `warm worktree add ../search feature/search`.
-
-Warm clones tracked files that match the requested revision. Git checks out files that differ, need a line ending conversion or come from another filesystem.
-
-If [worktree creation fails](docs/troubleshooting.md#worktree-creation-fails), check `warm worktree list` before you try again.
-
-When you're finished, run `warm worktree remove ../search` from the original worktree.
 
 ### Reuse a managed editing worktree
 
