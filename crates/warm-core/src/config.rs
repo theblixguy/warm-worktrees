@@ -171,6 +171,21 @@ impl Config {
     }
 
     fn validate(&mut self, root: &Path) -> Result<()> {
+        for (name, value) in &self.env {
+            ensure!(
+                !name.is_empty() && !name.contains(['=', '\0']),
+                "Invalid environment variable name {name:?}"
+            );
+            ensure!(
+                !matches!(name.as_str(), "PWD" | "WARM_CACHE_DIR"),
+                "Warm sets {name}. Remove it from env."
+            );
+            ensure!(
+                !value.contains('\0'),
+                "NUL in environment value for {name:?}"
+            );
+        }
+
         for paths in [
             &mut self.verification_files,
             &mut self.retain,
