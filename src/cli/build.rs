@@ -18,7 +18,6 @@ pub(crate) enum Mode {
     Managed(Options),
 }
 
-/// Command-line arguments for a managed or in-place build.
 #[derive(Args)]
 pub(crate) struct RunArgs {
     #[arg(
@@ -31,6 +30,7 @@ pub(crate) struct RunArgs {
     in_place: bool,
     #[arg(
         long,
+        help_heading = "Build checkouts",
         value_name = "count",
         help = "Set the repository pool size for this run."
     )]
@@ -39,12 +39,14 @@ pub(crate) struct RunArgs {
     waiting: WaitArgs,
     #[arg(
         long,
+        help_heading = "Return files",
         value_name = "path",
         help = "Return this product to the worktree. Repeat for multiple products."
     )]
     output: Vec<String>,
     #[arg(
         long,
+        help_heading = "Return files",
         value_name = "binary",
         help = "Return a macOS product and its dSYM. Repeat for multiple binaries."
     )]
@@ -53,10 +55,11 @@ pub(crate) struct RunArgs {
     raw: bool,
     #[arg(
         long,
+        help_heading = "Return files",
         help = "Return source changes made by the command to the worktree."
     )]
     write_back: bool,
-    #[arg(last = true, num_args = 1.., value_name = "command")]
+    #[arg(last = true, required = true, num_args = 1.., value_name = "command", help = "The command to run and its arguments.")]
     command: Vec<String>,
 }
 
@@ -64,12 +67,17 @@ pub(crate) struct RunArgs {
 struct WaitArgs {
     #[arg(
         long,
+        help_heading = "Build checkouts",
         value_name = "seconds",
         conflicts_with = "no_wait",
         help = "Maximum time to wait for a build checkout."
     )]
     wait: Option<String>,
-    #[arg(long, help = "Fail when no build checkout is available.")]
+    #[arg(
+        long,
+        help_heading = "Build checkouts",
+        help = "Fail when no build checkout is available."
+    )]
     no_wait: bool,
 }
 

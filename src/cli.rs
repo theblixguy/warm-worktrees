@@ -9,22 +9,26 @@ use std::ffi::OsString;
 use crate::command::{CheckoutCommand, PoolCommand};
 use warm_core::Format;
 
-/// A Warm command and the arguments Clap validated for it.
 #[derive(Subcommand)]
-#[command(about = "Reuse build checkouts across Git worktrees.")]
+#[command(
+    about = "Reuse build checkouts across Git worktrees.\n\n  warm run -- cargo test\n  warm explain"
+)]
 pub(crate) enum Action {
-    #[command(about = "Run a command in a build checkout or your own worktree.")]
+    #[command(
+        about = "Run a command in a build checkout or your own worktree.",
+        after_help = "Examples:\n  warm run -- cargo test\n  warm run --output dist -- make build\n  warm run --in-place -- npm run watch"
+    )]
     Run(build::RunArgs),
+    #[command(about = "Show timings and reuse for the last build.")]
+    Explain(OutputArgs),
+    #[command(about = "Show the ten most recent builds and their logs.")]
+    History(OutputArgs),
     #[command(
         subcommand,
         about = "Create and manage Git worktrees.",
         after_help = "Warm handles add and passes other worktree commands directly to Git."
     )]
     Worktree(WorktreeCommand),
-    #[command(about = "Show timings and reuse for the last build.")]
-    Explain(OutputArgs),
-    #[command(about = "Show the ten most recent builds and their logs.")]
-    History(OutputArgs),
     #[command(flatten)]
     Checkout(CheckoutCommand),
     #[command(
@@ -109,22 +113,21 @@ pub(crate) fn git_args(args: &[OsString]) -> Option<&[OsString]> {
     }
 }
 
-/// Builds the command definitions shared by the argument parser and command catalogue.
 pub(crate) fn program() -> Command {
     Action::augment_subcommands(
         Command::new("warm")
             .version(env!("CARGO_PKG_VERSION"))
-            .disable_help_subcommand(true)
-            .subcommand(
-                Command::new("clone")
-                    .about("Clone a repository with Git.")
-                    .override_usage("warm clone [args...]"),
-            )
-            .subcommand(
-                Command::new("git")
-                    .about("Pass a command directly to Git.")
-                    .override_usage("warm git [args...]"),
-            ),
+            .disable_help_subcommand(true),
+    )
+    .subcommand(
+        Command::new("clone")
+            .about("Clone a repository with Git.")
+            .override_usage("warm clone [args...]"),
+    )
+    .subcommand(
+        Command::new("git")
+            .about("Pass a command directly to Git.")
+            .override_usage("warm git [args...]"),
     )
 }
 
