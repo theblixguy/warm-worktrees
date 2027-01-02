@@ -44,16 +44,10 @@ struct PreparedCheckout<'config> {
 enum CheckoutReuse<'build> {
     Fresh,
     SameOutputPaths(&'build LastSuccessfulBuild),
-    ChangedOutputPaths(&'build [PathBuf]),
+    PreparationOnly(&'build [PathBuf]),
 }
 
 impl Build<'_> {
-    /// Runs the build in its leased checkout and records the outcome in the report.
-    ///
-    /// # Errors
-    ///
-    /// Preparation, process supervision or output delivery can fail. A nonzero command exit is
-    /// recorded in the report.
     pub(super) fn execute(&self, r: &mut Report, branch: Option<String>) -> Result<()> {
         let repo = self.repo;
         let checkout = &self.lease.path;
@@ -125,6 +119,7 @@ impl Build<'_> {
         let last_build = LastSuccessfulBuild {
             signature: sync.signature,
             policy,
+            preparation_key: self.config.preparation_key()?,
             outputs: self.config.outputs.clone(),
             has_output_manifest: Some(plan.save_outputs(&self.lease.id)?),
             inferred_retain: plan.inferred_retain,
@@ -152,6 +147,7 @@ impl Build<'_> {
         } else {
             LastSuccessfulBuild::open(repo, record_path)?
         };
+        // A stale success record would let the next build reuse incomplete outputs.
         crate::filesystem::remove(record_path)?;
 
         let mut tools = Tools::default();
@@ -170,8 +166,14 @@ impl Build<'_> {
                         CheckoutReuse::Fresh
                     }
                 } else {
-                    CheckoutReuse::ChangedOutputPaths(&last.outputs)
+                    CheckoutReuse::PreparationOnly(&last.outputs)
                 }
+            }
+            Some((last, _))
+                if last.preparation_key.is_some()
+                    && last.preparation_key == self.config.preparation_key()? =>
+            {
+                CheckoutReuse::PreparationOnly(&last.outputs)
             }
             _ => CheckoutReuse::Fresh,
         };
@@ -222,7 +224,7 @@ impl Build<'_> {
                 tools.resume(plan)?;
                 Some(last_build.signature.as_str())
             }
-            CheckoutReuse::ChangedOutputPaths(previous_outputs) => {
+            CheckoutReuse::PreparationOnly(previous_outputs) => {
                 for prepared in self.config.prepared_outputs() {
                     let mut build_outputs = previous_outputs.iter().chain(&self.config.outputs);
                     if !build_outputs.any(|output| path::overlaps(prepared, output)) {

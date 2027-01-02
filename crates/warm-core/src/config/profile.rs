@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-/// Build-tool settings for inferring cache paths and recognising diagnostic remarks.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub(super) struct Profile {
@@ -17,7 +16,9 @@ pub(super) struct Profile {
     pub(super) compiler: Option<String>,
     when: Option<Condition>,
     caches: Option<Vec<Cache>>,
+    #[serde(skip_serializing)]
     pub(super) checkout_inputs: Option<Vec<PathBuf>>,
+    #[serde(skip_serializing)]
     pub(super) remarks: Option<Remarks>,
 }
 

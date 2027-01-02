@@ -171,6 +171,21 @@ impl Config {
     }
 
     fn validate(&mut self, root: &Path) -> Result<()> {
+        for (name, value) in &self.env {
+            ensure!(
+                !name.is_empty() && !name.contains(['=', '\0']),
+                "Invalid environment variable name {name:?}"
+            );
+            ensure!(
+                !matches!(name.as_str(), "PWD" | "WARM_CACHE_DIR"),
+                "Warm sets {name}. Remove it from env."
+            );
+            ensure!(
+                !value.contains('\0'),
+                "NUL in environment value for {name:?}"
+            );
+        }
+
         for paths in [
             &mut self.verification_files,
             &mut self.retain,
@@ -282,6 +297,21 @@ impl Config {
     /// Returns an error if the configuration cannot be encoded as JSON.
     pub(crate) fn reuse_policy(&self) -> Result<String> {
         Ok(serde_json::to_value(self)?.to_string())
+    }
+
+    pub(crate) fn preparation_key(&self) -> Result<Option<String>> {
+        if self.prepare.is_empty() {
+            return Ok(None);
+        }
+        hash_json(&(
+            &self.prepare,
+            &self.env,
+            &self.include_ignored,
+            &self.retain,
+            &self.copy_to_new_checkouts,
+            &self.reset_on_revision_change,
+        ))
+        .map(Some)
     }
 
     fn reset_paths(&self) -> impl Iterator<Item = &PathBuf> {

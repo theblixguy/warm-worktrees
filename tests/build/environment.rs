@@ -7,6 +7,47 @@ use std::{
 };
 
 #[test]
+fn invalid_environment_settings_fail_before_the_command_runs() {
+    let project = Sample::new(&[]);
+    for (key, value) in [
+        ("", "value"),
+        ("BAD=KEY", "value"),
+        ("BAD\0KEY", "value"),
+        ("KEY", "bad\0value"),
+        ("PWD", "elsewhere"),
+        ("WARM_CACHE_DIR", "elsewhere"),
+    ] {
+        let config = serde_json::json!({"env": {(key): value}});
+        fs::write(project.repo.join("warm.json5"), config.to_string()).unwrap();
+        for args in [
+            &["doctor"][..],
+            &["run", "--", "true"],
+            &["run", "--in-place", "--", "true"],
+        ] {
+            let result = project.cmd().args(args).output().unwrap();
+            assert!(!result.status.success(), "{args:?} accepted {config}");
+            let error = String::from_utf8_lossy(&result.stderr);
+            assert!(
+                error.contains("warm.json5") && error.contains("env"),
+                "{error}"
+            );
+        }
+    }
+}
+
+#[test]
+fn commands_receive_environment_names_and_values_verbatim() {
+    let project = Sample::new(&[("warm.json5", r#"{env: {"build.mode": "a=b"}}"#)]);
+    for args in [
+        &["run", "--", "printenv", "build.mode"][..],
+        &["run", "--in-place", "--", "printenv", "build.mode"],
+    ] {
+        let output = project.cmd().args(args).output().unwrap();
+        assert_eq!(success(output), "a=b\n");
+    }
+}
+
+#[test]
 fn an_npm_script_uses_the_dependency_installed_in_its_build_checkout() {
     let project = Sample::new(&[
         (".gitignore", "node_modules/\n"),
