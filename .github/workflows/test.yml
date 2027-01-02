@@ -12,7 +12,6 @@ permissions:
 jobs:
   changes:
     name: Check changed files
-    if: github.ref_type != 'tag'
     runs-on: ubuntu-24.04
     outputs:
       ci: ${{ steps.filter.outputs.ci }}
@@ -22,18 +21,23 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - id: filter
+        if: github.ref_type != 'tag'
         uses: dorny/paths-filter@v4.0.3
         with:
           token: ''
           predicate-quantifier: some-with-excludes
           filters: .github/ci-paths.yml
 
-  macos:
-    name: Rust (macos-latest)
+  test:
+    name: Rust (${{ matrix.os }})
     needs: changes
-    if: &run-tests ${{ !cancelled() && needs.changes.outputs.ci != 'false' }}
-    runs-on: macos-latest
-    steps: &test-steps
+    if: needs.changes.outputs.ci != 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
       - name: Check out code
         uses: actions/checkout@v7.0.1
         with:
@@ -92,9 +96,14 @@ jobs:
       - run: cargo install --locked --path . --root "$RUNNER_TEMP/warm-install"
       - run: '"$RUNNER_TEMP/warm-install/bin/warm" --version'
 
-  linux:
-    name: Rust (ubuntu-24.04)
-    needs: changes
-    if: *run-tests
+  build-and-test:
+    name: build-and-test
+    if: always()
+    needs: [changes, test]
     runs-on: ubuntu-24.04
-    steps: *test-steps
+    steps:
+      - name: Check jobs
+        uses: re-actors/alls-green@v1.3.0
+        with:
+          allowed-skips: ${{ needs.changes.outputs.ci == 'false' && 'test' || '[]' }}
+          jobs: ${{ toJSON(needs) }}
